@@ -94,12 +94,21 @@ class SelectHandler {
             }
         }
         catch (err) {
+            if (err?.code === 10062 || /Unknown interaction/i.test(String(err?.message || ''))) {
+                logger_1.logger.warn('[SELECT_HANDLER] Interação expirada (Unknown interaction): a seleção não pôde ser respondida a tempo. Se ocorrer em sequência, verifique incidentes na API do Discord (status.discord.com).');
+                return;
+            }
             logger_1.logger.error('[SELECT_HANDLER] Erro ao processar seleção no menu:', err);
-            if (!interaction.replied && !interaction.deferred) {
-                await interaction.reply({
-                    content: `${constants_1.EMOJIS.ERRO} Erro ao processar sua seleção.`,
-                    flags: discord_js_1.MessageFlags.Ephemeral
-                });
+            try {
+                if (!interaction.replied && !interaction.deferred) {
+                    await interaction.reply({
+                        content: `${constants_1.EMOJIS.ERRO} Erro ao processar sua seleção.`,
+                        flags: discord_js_1.MessageFlags.Ephemeral
+                    });
+                }
+            }
+            catch (erroFallback) {
+                logger_1.logger.warn('[SELECT_HANDLER] Não foi possível notificar o jogador sobre o erro (a interação expirou ou a API do Discord está indisponível):', erroFallback?.message || erroFallback);
             }
         }
     }

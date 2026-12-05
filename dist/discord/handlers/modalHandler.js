@@ -266,17 +266,26 @@ class ModalHandler {
             }
         }
         catch (err) {
-            logger_1.logger.error('[MODAL_HANDLER] Erro ao processar envio de formulário modal:', err);
-            if (!interaction.replied && !interaction.deferred) {
-                await interaction.reply({
-                    content: `${constants_1.EMOJIS.ERRO} Erro ao processar o formulário.`,
-                    flags: discord_js_1.MessageFlags.Ephemeral
-                });
+            if (err?.code === 10062 || /Unknown interaction/i.test(String(err?.message || ''))) {
+                logger_1.logger.warn('[MODAL_HANDLER] Interação expirada (Unknown interaction): o formulário não pôde ser respondido a tempo. Se ocorrer em sequência, verifique incidentes na API do Discord (status.discord.com).');
+                return;
             }
-            else {
-                await interaction.editReply({
-                    content: `${constants_1.EMOJIS.ERRO} Erro ao processar o formulário.`
-                });
+            logger_1.logger.error('[MODAL_HANDLER] Erro ao processar envio de formulário modal:', err);
+            try {
+                if (!interaction.replied && !interaction.deferred) {
+                    await interaction.reply({
+                        content: `${constants_1.EMOJIS.ERRO} Erro ao processar o formulário.`,
+                        flags: discord_js_1.MessageFlags.Ephemeral
+                    });
+                }
+                else {
+                    await interaction.editReply({
+                        content: `${constants_1.EMOJIS.ERRO} Erro ao processar o formulário.`
+                    });
+                }
+            }
+            catch (erroFallback) {
+                logger_1.logger.warn('[MODAL_HANDLER] Não foi possível notificar o jogador sobre o erro (a interação expirou ou a API do Discord está indisponível):', erroFallback?.message || erroFallback);
             }
         }
     }
