@@ -1,0 +1,235 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ModalHandler = void 0;
+const discord_js_1 = require("discord.js");
+const policiaService_1 = require("../../services/policiaService");
+const solicitacoesRepository_1 = require("../../database/repositories/solicitacoesRepository");
+const painelService_1 = require("../../services/painelService");
+const constants_1 = require("../../config/constants");
+const timeUtils_1 = require("../../utils/timeUtils");
+const logger_1 = require("../../utils/logger");
+const permissions_1 = require("../../utils/permissions");
+const configRepository_1 = require("../../database/repositories/configRepository");
+const ocorrenciaService_1 = require("../../services/ocorrenciaService");
+const avisosService_1 = require("../../services/avisosService");
+const ocorrenciaDiscord_1 = require("../ocorrenciaDiscord");
+/** Primeiro arquivo enviado em um campo de upload do modal (ou null). */
+function primeiroAnexo(interaction, campo) {
+    try {
+        const arquivos = interaction.fields.getUploadedFiles(campo, false);
+        return arquivos?.first() ?? null;
+    }
+    catch {
+        return null;
+    }
+}
+function valorSelecionado(interaction, campo) {
+    try {
+        return interaction.fields.getStringSelectValues(campo)[0] ?? null;
+    }
+    catch {
+        return null;
+    }
+}
+function textoOpcional(interaction, campo) {
+    try {
+        return interaction.fields.getTextInputValue(campo)?.trim() || '';
+    }
+    catch {
+        return '';
+    }
+}
+const nomesService_1 = require("../../services/nomesService");
+class ModalHandler {
+    static async handle(interaction) {
+        const { customId, guild, user } = interaction;
+        if (!guild)
+            return;
+        try {
+            // 1. REJEIÇÃO POLICIAL
+            if (customId.startsWith('modal_rejeitar_')) {
+                const solId = parseInt(customId.replace('modal_rejeitar_', ''), 10);
+                const motivo = interaction.fields.getTextInputValue('motivo_rejeicao').trim();
+                await interaction.deferReply({ flags: discord_js_1.MessageFlags.Ephemeral });
+                const nomePolicial = await nomesService_1.NomesService.nomeDe(interaction);
+                const resultado = await policiaService_1.PoliciaService.processarDecisao({
+                    solicitacao_id: solId,
+                    policial_id: user.id,
+                    policial_tag: nomePolicial,
+                    aprovada: false,
+                    motivo_rejeicao: motivo
+                }, guild.id);
+                if (!resultado.sucesso) {
+                    await interaction.editReply({
+                        content: `${constants_1.EMOJIS.AVISO} ${resultado.motivo}`
+                    });
+                    return;
+                }
+                // Tenta atualizar a mensagem da polícia
+                const sol = await solicitacoesRepository_1.SolicitacoesRepository.buscarPorId(solId);
+                if (sol && sol.mensagem_policia_id && interaction.channel) {
+                    try {
+                        const msg = await interaction.channel.messages.fetch(sol.mensagem_policia_id);
+                        if (msg && msg.embeds.length > 0) {
+                            const embedOriginal = discord_js_1.EmbedBuilder.from(msg.embeds[0])
+                                .setColor(constants_1.CORES.REJEITADO)
+                                .setDescription(`❌ **SOLICITAÇÃO REJEITADA** por <@${user.id}>\n` +
+                                `**Motivo:** ${motivo}\n` +
+                                `Data/Hora: ${timeUtils_1.TimeUtils.formatDateTimePtBr(new Date())}`);
+                            const rowDesativada = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
+                                .setCustomId('btn_desativado_rejeitado')
+                                .setLabel(`Rejeitada por ${nomePolicial}`.slice(0, 80))
+                                .setEmoji('🚫')
+                                .setStyle(discord_js_1.ButtonStyle.Danger)
+                                .setDisabled(true));
+                            await msg.edit({ embeds: [embedOriginal], components: [rowDesativada] });
+                        }
+                    }
+                    catch (e) {
+                        logger_1.logger.warn('[MODAL_HANDLER] Não foi possível atualizar embed original da polícia:', e);
+                    }
+                }
+                // Atualiza o painel público liberando o horário para a cidade
+                await painelService_1.PainelService.publicarOuAtualizarPainel(interaction.client, guild.id);
+                await interaction.editReply({
+                    content: `${constants_1.EMOJIS.SUCESSO} Você rejeitou a solicitação #${solId}. O horário foi liberado novamente no painel público e os canais foram notificados.`
+                });
+                return;
+            }
+            // 2. OCORRÊNCIA EM AÇÃO APROVADA
+            if (customId.startsWith(ocorrenciaDiscord_1.PREFIXO_MODAL_OCORRENCIA)) {
+                const solId = parseInt(customId.replace(ocorrenciaDiscord_1.PREFIXO_MODAL_OCORRENCIA, ''), 10);
+                if (!(await permissions_1.PermissionUtils.isPolicia(interaction.member, guild.id))) {
+                    await interaction.reply({ content: `${constants_1.EMOJIS.ERRO} Apenas a Polícia pode registrar ocorrências.`, flags: discord_js_1.MessageFlags.Ephemeral });
+                    return;
+                }
+                const evidencia = primeiroAnexo(interaction, 'evidencia');
+                const erroImagem = (0, ocorrenciaDiscord_1.validarImagem)(evidencia);
+                if (erroImagem) {
+                    await interaction.reply({ content: `${constants_1.EMOJIS.AVISO} ${erroImagem}`, flags: discord_js_1.MessageFlags.Ephemeral });
+                    return;
+                }
+                await interaction.deferReply({ flags: discord_js_1.MessageFlags.Ephemeral });
+                const nomePolicial = await nomesService_1.NomesService.nomeDe(interaction);
+                const resultado = await ocorrenciaService_1.OcorrenciaService.registrar({
+                    solicitacao_id: solId,
+                    tipo: valorSelecionado(interaction, 'tipo') || '',
+                    descricao: textoOpcional(interaction, 'descricao'),
+                    envolvidos: textoOpcional(interaction, 'envolvidos') || null,
+                    policial_id: user.id,
+                    policial_tag: nomePolicial,
+                    evidencia_url: evidencia?.url || null
+                }, guild.id);
+                if (!resultado.sucesso || !resultado.ocorrencia) {
+                    await interaction.editReply({ content: `${constants_1.EMOJIS.AVISO} ${resultado.motivo}` });
+                    return;
+                }
+                const oc = resultado.ocorrencia;
+                // 2.1. Atualiza a mensagem da ação aprovada (status cancelado e botão desativado)
+                const msgAprovada = interaction.message;
+                if (msgAprovada && resultado.acaoCancelada && msgAprovada.embeds.length > 0) {
+                    try {
+                        const atualizado = (0, ocorrenciaDiscord_1.embedAprovacaoCancelada)(discord_js_1.EmbedBuilder.from(msgAprovada.embeds[0]), oc);
+                        await msgAprovada.edit({ embeds: [atualizado], components: [(0, ocorrenciaDiscord_1.linhaBotaoCancelada)(oc.id)] });
+                    }
+                    catch (e) {
+                        logger_1.logger.warn('[OCORRÊNCIA] Não foi possível atualizar a mensagem da ação aprovada:', e);
+                    }
+                }
+                // 2.2. Publica o registro da ocorrência no canal (com o print, se enviado)
+                let linkRegistro = '';
+                try {
+                    const config = await configRepository_1.ConfigRepository.obterConfig(guild.id);
+                    const canal = msgAprovada?.channel ??
+                        (config.canal_notificacoes_decisoes_id
+                            ? await interaction.client.channels.fetch(config.canal_notificacoes_decisoes_id).catch(() => null)
+                            : null);
+                    if (canal && canal.isSendable()) {
+                        const nomeArquivo = evidencia ? (0, ocorrenciaDiscord_1.nomeArquivoSeguro)(evidencia, `ocorrencia_${oc.id}`) : undefined;
+                        const enviada = await canal.send({
+                            content: `<@${oc.jogador_id}>`,
+                            embeds: [(0, ocorrenciaDiscord_1.embedOcorrencia)(oc, !!resultado.acaoCancelada, nomeArquivo)],
+                            files: evidencia && nomeArquivo ? [{ attachment: evidencia.url, name: nomeArquivo }] : [],
+                            allowedMentions: { users: [oc.jogador_id] },
+                            ...(msgAprovada ? { reply: { messageReference: msgAprovada.id, failIfNotExists: false } } : {})
+                        });
+                        linkRegistro = enviada.url;
+                        await ocorrenciaService_1.OcorrenciaService.definirMensagemUrl(oc.id, enviada.url);
+                    }
+                }
+                catch (e) {
+                    logger_1.logger.warn('[OCORRÊNCIA] Não foi possível publicar o registro no canal:', e);
+                }
+                await painelService_1.PainelService.publicarOuAtualizarPainel(interaction.client, guild.id).catch(() => null);
+                await interaction.editReply({
+                    content: `${constants_1.EMOJIS.SUCESSO} Ocorrência **#${oc.id}** registrada na ação **${oc.acao_nome}**.` +
+                        (resultado.acaoCancelada ? ' A ação foi **cancelada** e o jogador foi avisado por DM.' : '') +
+                        (linkRegistro ? `\n🔗 ${linkRegistro}` : '')
+                });
+                return;
+            }
+            // 3. AVISO DA POLÍCIA (com imagem opcional)
+            if (customId === avisosService_1.MODAL_AVISO) {
+                if (!(await permissions_1.PermissionUtils.isPolicia(interaction.member, guild.id))) {
+                    await interaction.reply({ content: `${constants_1.EMOJIS.ERRO} Apenas a Polícia pode enviar avisos.`, flags: discord_js_1.MessageFlags.Ephemeral });
+                    return;
+                }
+                const imagem = primeiroAnexo(interaction, 'imagem');
+                const erroImagem = (0, ocorrenciaDiscord_1.validarImagem)(imagem);
+                if (erroImagem) {
+                    await interaction.reply({ content: `${constants_1.EMOJIS.AVISO} ${erroImagem}`, flags: discord_js_1.MessageFlags.Ephemeral });
+                    return;
+                }
+                await interaction.deferReply({ flags: discord_js_1.MessageFlags.Ephemeral });
+                const config = await configRepository_1.ConfigRepository.obterConfig(guild.id);
+                if (!config.canal_avisos_policia_id) {
+                    await interaction.editReply({ content: `${constants_1.EMOJIS.ERRO} O canal de avisos não está configurado. Peça à administração para configurá-lo.` });
+                    return;
+                }
+                const canal = await interaction.client.channels.fetch(config.canal_avisos_policia_id).catch(() => null);
+                if (!canal || !canal.isSendable()) {
+                    await interaction.editReply({ content: `${constants_1.EMOJIS.ERRO} Não consegui acessar o canal de avisos (<#${config.canal_avisos_policia_id}>). Verifique as permissões do bot.` });
+                    return;
+                }
+                const nomePolicial = await nomesService_1.NomesService.nomeDe(interaction);
+                const membro = interaction.member;
+                const mencao = (valorSelecionado(interaction, 'mencao') || 'NENHUMA');
+                const nomeImagem = imagem ? (0, ocorrenciaDiscord_1.nomeArquivoSeguro)(imagem, `aviso_${Date.now()}`) : null;
+                const dados = {
+                    titulo: textoOpcional(interaction, 'titulo'),
+                    mensagem: textoOpcional(interaction, 'mensagem'),
+                    mencao,
+                    policialId: user.id,
+                    policialNome: nomePolicial,
+                    policialAvatarUrl: typeof membro?.displayAvatarURL === 'function' ? membro.displayAvatarURL() : user.displayAvatarURL(),
+                    cargoPoliciaId: config.cargo_policia_id,
+                    nomeImagem
+                };
+                const payload = avisosService_1.AvisosService.montarMensagemAviso(dados);
+                const enviada = await canal.send({
+                    ...payload,
+                    files: imagem && nomeImagem ? [{ attachment: imagem.url, name: nomeImagem }] : []
+                });
+                await avisosService_1.AvisosService.registrar({ ...dados, canalId: config.canal_avisos_policia_id, mensagemId: enviada.id });
+                await interaction.editReply({ content: `${constants_1.EMOJIS.SUCESSO} Aviso publicado em <#${config.canal_avisos_policia_id}>! 🔗 ${enviada.url}` });
+                return;
+            }
+        }
+        catch (err) {
+            logger_1.logger.error('[MODAL_HANDLER] Erro ao processar envio de formulário modal:', err);
+            if (!interaction.replied && !interaction.deferred) {
+                await interaction.reply({
+                    content: `${constants_1.EMOJIS.ERRO} Erro ao processar o formulário.`,
+                    flags: discord_js_1.MessageFlags.Ephemeral
+                });
+            }
+            else {
+                await interaction.editReply({
+                    content: `${constants_1.EMOJIS.ERRO} Erro ao processar o formulário.`
+                });
+            }
+        }
+    }
+}
+exports.ModalHandler = ModalHandler;
+//# sourceMappingURL=modalHandler.js.map

@@ -1,0 +1,2264 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel de Gestão de Ações — FiveM Roleplay</title>
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --card-bg: #151821;
+      --card-border: #222736;
+      --input-bg: #1b1f2b;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --purple: #8b5cf6;
+      --sidebar-w: 260px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background-color: var(--bg); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; }
+
+    /* LOGIN SCREEN */
+    #login-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(13, 15, 20, 0.95); z-index: 9999;
+      display: flex; align-items: center; justify-content: center; backdrop-filter: blur(5px);
+    }
+    .login-card {
+      background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px;
+      padding: 32px; width: 100%; max-width: 400px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    .login-card h2 { margin-bottom: 8px; font-size: 22px; color: var(--text-main); }
+    .login-card p { font-size: 14px; color: var(--text-muted); margin-bottom: 24px; }
+
+    /* SIDEBAR */
+    #sidebar {
+      width: var(--sidebar-w); background: var(--card-bg); border-right: 1px solid var(--card-border);
+      display: flex; flex-direction: column; flex-shrink: 0;
+    }
+    .brand {
+      padding: 24px 20px; font-size: 18px; font-weight: bold; display: flex; align-items: center; gap: 10px;
+      border-bottom: 1px solid var(--card-border); color: #fff;
+    }
+    .brand span { color: var(--primary); }
+    .nav-list { list-style: none; padding: 16px 10px; flex: 1; overflow-y: auto; }
+    .nav-item {
+      padding: 12px 14px; border-radius: 8px; display: flex; align-items: center; gap: 12px;
+      font-size: 14px; font-weight: 500; color: var(--text-muted); cursor: pointer; transition: all 0.2s; margin-bottom: 4px;
+    }
+    .nav-item:hover { background: rgba(59, 130, 246, 0.1); color: var(--text-main); }
+    .nav-item.active { background: var(--primary); color: #fff; }
+    .user-box { padding: 16px 20px; border-top: 1px solid var(--card-border); display: flex; justify-content: space-between; align-items: center; }
+
+    /* MAIN CONTENT */
+    #main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
+    .top-bar {
+      padding: 16px 28px; background: var(--card-bg); border-bottom: 1px solid var(--card-border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .top-bar h1 { font-size: 20px; font-weight: 600; }
+    .content-body { padding: 28px; flex: 1; }
+
+    /* TABS */
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* CARDS & METRICS */
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .metric-card {
+      background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px;
+      padding: 20px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .metric-card .title { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .metric-card .value { font-size: 26px; font-weight: bold; color: var(--text-main); }
+    .metric-card .hint { font-size: 12px; color: var(--text-muted); }
+
+    /* BUTTONS */
+    .btn {
+      padding: 9px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;
+      border: none; display: inline-flex; align-items: center; gap: 8px; transition: background 0.2s; text-decoration: none;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-secondary { background: #2a2f3d; color: var(--text-main); }
+    .btn-secondary:hover { background: #373e50; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 4px; }
+
+    /* FORMS & INPUTS */
+    .form-group { margin-bottom: 16px; text-align: left; }
+    .form-group label { display: block; font-size: 13px; font-weight: 500; color: var(--text-muted); margin-bottom: 6px; }
+    .form-control {
+      width: 100%; padding: 10px 14px; background: var(--input-bg); border: 1px solid var(--card-border);
+      border-radius: 6px; color: #fff; font-size: 14px; outline: none; transition: border-color 0.2s;
+    }
+    .form-control:focus { border-color: var(--primary); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    /* TABLES */
+    .table-container { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px; overflow-x: auto; margin-top: 16px; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+    th { background: #1a1e29; padding: 14px 18px; color: var(--text-muted); font-size: 12px; text-transform: uppercase; white-space: nowrap; }
+    td { padding: 14px 18px; border-top: 1px solid var(--card-border); vertical-align: middle; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    /* BADGES */
+    .badge {
+      display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; white-space: nowrap;
+    }
+    .badge-success { background: rgba(16, 185, 129, 0.2); color: var(--success); }
+    .badge-warning { background: rgba(245, 158, 11, 0.2); color: var(--warning); }
+    .badge-danger { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+    .badge-info { background: rgba(59, 130, 246, 0.2); color: var(--primary); }
+    .badge-neutral { background: rgba(156, 163, 175, 0.2); color: var(--text-muted); }
+
+    /* ACTION CARDS */
+    .acoes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+    .acao-card {
+      background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .acao-card img { width: 100%; height: 160px; object-fit: cover; background: #1a1e29; }
+    .acao-card-body { padding: 18px; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+    .acao-card-body h3 { font-size: 18px; }
+    .acao-card-footer { padding: 14px 18px; border-top: 1px solid var(--card-border); display: flex; justify-content: space-between; align-items: center; }
+
+    /* FILTER BAR */
+    .filter-bar {
+      background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px;
+      padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 20px;
+    }
+    .filter-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    /* PANELS 2 COL */
+    .two-col-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; margin-bottom: 24px; }
+    @media (max-width: 900px) {
+      .two-col-grid { grid-template-columns: 1fr; }
+      body { flex-direction: column; }
+      #sidebar { width: 100%; height: auto; }
+    }
+
+    /* MODAL */
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.7); z-index: 1000; display: none;
+      align-items: center; justify-content: center; backdrop-filter: blur(3px);
+    }
+    .modal-box {
+      background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px;
+      width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; padding: 24px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--card-border); padding-bottom: 12px; }
+    .modal-header h3 { font-size: 18px; }
+    .modal-close { cursor: pointer; font-size: 20px; color: var(--text-muted); border: none; background: transparent; }
+
+    /* GRADE DIÁRIA & NAVEGAÇÃO POR DIAS */
+    .panel-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px; padding: 18px 20px; margin-bottom: 22px; }
+    .panel-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .panel-card-header h3 { font-size: 16px; margin-bottom: 4px; }
+    .panel-card-header p { font-size: 12.5px; color: var(--text-muted); max-width: 720px; }
+    .grade-linha { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--card-border); flex-wrap: wrap; }
+    .grade-linha:first-child { border-top: none; }
+    .grade-acao { min-width: 210px; font-weight: 600; font-size: 14px; }
+    .grade-acao small { display: block; font-weight: 400; color: var(--text-muted); font-size: 11.5px; margin-top: 2px; }
+    .grade-chips { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; align-items: center; }
+    .chip-hora { display: inline-flex; align-items: center; gap: 6px; background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.35); color: #cfe0ff; border-radius: 999px; padding: 5px 6px 5px 12px; font-size: 13px; }
+    .chip-hora.pausado { background: rgba(156,163,175,0.12); border-color: rgba(156,163,175,0.35); color: var(--text-muted); text-decoration: line-through; }
+    .chip-hora b { font-size: 14px; }
+    .chip-hora small { color: var(--text-muted); font-size: 11px; }
+    .chip-btn { border: none; background: rgba(255,255,255,0.08); color: inherit; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; font-size: 11px; line-height: 22px; padding: 0; }
+    .chip-btn:hover { background: rgba(255,255,255,0.2); }
+    .chip-add { border: 1px dashed var(--card-border); background: transparent; color: var(--text-muted); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; }
+    .chip-add:hover { color: var(--text-main); border-color: var(--primary); }
+    .dias-nav { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
+    .dia-btn { flex: 0 0 auto; min-width: 86px; text-align: center; border: 1px solid var(--card-border); background: rgba(255,255,255,0.02); color: var(--text-main); border-radius: 8px; padding: 8px 10px; cursor: pointer; font-size: 12px; line-height: 1.35; }
+    .dia-btn b { display: block; font-size: 13px; }
+    .dia-btn small { color: var(--text-muted); font-size: 11px; }
+    .dia-btn.ativo { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .dia-btn.ativo small { color: rgba(255,255,255,0.85); }
+    .dia-btn.passado { opacity: 0.6; }
+    .filtros-dia { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 4px; }
+    .filtros-dia .form-control { width: auto; min-width: 160px; padding: 7px 10px; }
+    .dias-semana-sel { display: flex; gap: 6px; flex-wrap: wrap; }
+    .dias-semana-sel label { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--card-border); border-radius: 6px; padding: 6px 9px; font-size: 12.5px; cursor: pointer; user-select: none; }
+    .dias-semana-sel input { margin: 0; }
+
+    /* TOAST */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px; padding: 14px 22px; border-radius: 8px;
+      font-size: 14px; font-weight: 500; color: #fff; z-index: 99999; display: none;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.4);
+    }
+
+    /* PRINT STYLES */
+    @media print {
+      #sidebar, .top-bar, .filter-bar, .btn, #login-overlay { display: none !important; }
+      body, #main-content { overflow: visible !important; height: auto !important; background: #fff !important; color: #000 !important; }
+      .metric-card, .table-container, table, th, td { background: #fff !important; color: #000 !important; border: 1px solid #ccc !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TELA DE LOGIN -->
+  <div id="login-overlay">
+    <div class="login-card">
+      <h2>🔐 Painel de Ações VANTUS</h2>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;">Área restrita à administração da cidade e comando policial</p>
+      
+      <form id="form-login">
+        <div class="form-group" style="text-align: left; margin-bottom: 16px;">
+          <label style="font-weight: 600; font-size: 13px; color: var(--text-main); margin-bottom: 6px; display: block;">Senha de Administrador</label>
+          <div style="position: relative; display: flex; align-items: center;">
+            <input type="password" id="input-senha" class="form-control" placeholder="Digite a senha administrativa..." autocomplete="current-password" required style="padding-right: 42px;">
+            <button type="button" id="btn-toggle-senha" style="position: absolute; right: 10px; background: none; border: none; cursor: pointer; color: var(--text-muted); font-size: 16px; padding: 4px;" title="Mostrar ou ocultar senha">👁️</button>
+          </div>
+        </div>
+
+        <div id="login-error" style="display: none; color: #ff6b6b; font-size: 13px; margin-bottom: 16px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 8px; padding: 10px; text-align: left;"></div>
+
+        <button type="submit" id="btn-login-submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 12px; font-weight: 600;">Entrar no Painel</button>
+
+        <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--card-border); font-size: 12px; color: var(--text-muted); text-align: left;">
+          🔑 A senha é definida pela variável de ambiente <code style="background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 4px; color: var(--primary);">WEB_ADMIN_PASSWORD</code> na Square Cloud.
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- BARRA LATERAL (SIDEBAR) -->
+  <aside id="sidebar">
+    <div class="brand">
+      <span>🚔</span> FiveM Ações RP
+    </div>
+    <ul class="nav-list">
+      <li class="nav-item active" onclick="trocarAba('visao-geral')">📊 Visão Geral</li>
+      <li class="nav-item" onclick="trocarAba('relatorios')">📈 Relatório Geral</li>
+      <li class="nav-item" onclick="trocarAba('acoes')">🏛️ Ações Cadastradas</li>
+      <li class="nav-item" onclick="trocarAba('horarios')">⏰ Horários & Vagas</li>
+      <li class="nav-item" onclick="trocarAba('solicitacoes')">👮 Análise Policial</li>
+      <li class="nav-item" onclick="trocarAba('configuracoes')">⚙️ Configurações</li>
+      <li class="nav-item" onclick="trocarAba('backups')">💾 Backups & Auditoria</li>
+    </ul>
+    <div class="user-box">
+      <span style="font-size: 13px; color: var(--text-muted);">Admin Logado</span>
+      <button class="btn btn-sm btn-secondary" onclick="fazerLogout()">Sair</button>
+    </div>
+  </aside>
+
+  <!-- CONTEÚDO PRINCIPAL -->
+  <main id="main-content">
+    <header class="top-bar">
+      <h1 id="page-title">Visão Geral da Cidade</h1>
+      <div style="display: flex; gap: 10px;">
+        <button class="btn btn-primary" onclick="sincronizarPainelDiscord()">🔄 Sincronizar Painel no Discord</button>
+      </div>
+    </header>
+
+    <div class="content-body">
+
+      <!-- ABA 1: VISÃO GERAL -->
+      <section id="tab-visao-geral" class="tab-pane active">
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <span class="title">Ações Ativas</span>
+            <span class="value" id="m-acoes-ativas">0</span>
+            <span class="hint">Disponíveis para agendamento</span>
+          </div>
+          <div class="metric-card">
+            <span class="title">Horários Livres</span>
+            <span class="value" id="m-horarios-livres">0</span>
+            <span class="hint">Vagas abertas para jogadores</span>
+          </div>
+          <div class="metric-card">
+            <span class="title">Solicitações Pendentes</span>
+            <span class="value" id="m-sol-pendentes" style="color: var(--warning);">0</span>
+            <span class="hint">Aguardando decisão da Polícia</span>
+          </div>
+          <div class="metric-card">
+            <span class="title">Ações Agendadas</span>
+            <span class="value" id="m-sol-agendadas" style="color: var(--primary);">0</span>
+            <span class="hint">Aprovadas no calendário</span>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+          <h3>📋 Próximas Ações e Agendamentos</h3>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Ação</th>
+                <th>Data & Hora</th>
+                <th>Jogador</th>
+                <th>Status</th>
+                <th>Avaliado Por</th>
+              </tr>
+            </thead>
+            <tbody id="t-ultimos-agendamentos">
+              <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Carregando dados...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ABA NOVA: RELATÓRIO GERAL (PANORAMA COMPLETO) -->
+      <section id="tab-relatorios" class="tab-pane">
+        <!-- BARRA DE FILTROS DO RELATÓRIO -->
+        <div class="filter-bar">
+          <div class="filter-group">
+            <div>
+              <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Período</label>
+              <select id="rel-periodo" class="form-control" style="width: 170px;" onchange="carregarRelatorioGeral()">
+                <option value="todos">Todo o Histórico</option>
+                <option value="semana">Esta Semana (7 dias)</option>
+                <option value="mes">Este Mês (30 dias)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Status da Ação</label>
+              <select id="rel-status" class="form-control" style="width: 160px;" onchange="carregarRelatorioGeral()">
+                <option value="TODOS">Todos os Status</option>
+                <option value="APROVADA">Aprovadas / Aceitas</option>
+                <option value="REJEITADA">Rejeitadas (Não Aceitas)</option>
+                <option value="CANCELADA">Canceladas</option>
+                <option value="CONCLUIDA">Concluídas</option>
+                <option value="PENDENTE">Pendentes</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Buscar Jogador / Ação</label>
+              <input type="text" id="rel-busca" class="form-control" style="width: 200px;" placeholder="Digite para filtrar..." oninput="filtrarTabelaRelatorio()">
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-secondary" onclick="window.print()">🖨️ Imprimir / PDF</button>
+            <button class="btn btn-success" onclick="exportarRelatorioCSV()">📥 Exportar Excel (CSV)</button>
+          </div>
+        </div>
+
+        <!-- CARDS DE MÉTRICAS GERAIS DO RELATÓRIO -->
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <span class="title">Total de Solicitações</span>
+            <span class="value" id="rkpi-total">0</span>
+            <span class="hint">Demandas totais registradas</span>
+          </div>
+          <div class="metric-card">
+            <span class="title">Ações Aceitas</span>
+            <span class="value" id="rkpi-aprovadas" style="color: var(--primary);">0</span>
+            <span class="hint" id="rkpi-taxa-aprov">Taxa: 0%</span>
+          </div>
+          <div class="metric-card">
+            <span class="title">Ações Rejeitadas</span>
+            <span class="value" id="rkpi-rejeitadas" style="color: var(--danger);">0</span>
+            <span class="hint" id="rkpi-taxa-rejeic">Taxa: 0%</span>
+          </div>
+          <div class="metric-card">
+            <span class="title">Ações Canceladas</span>
+            <span class="value" id="rkpi-canceladas" style="color: var(--warning);">0</span>
+            <span class="hint">Canceladas por jogador/staff</span>
+          </div>
+          <div class="metric-card">
+            <span class="title">Realizadas na Semana</span>
+            <span class="value" id="rkpi-semana" style="color: var(--success);">0</span>
+            <span class="hint">Últimos 7 dias</span>
+          </div>
+          <div class="metric-card">
+            <span class="title">Realizadas no Mês</span>
+            <span class="value" id="rkpi-mes" style="color: var(--purple);">0</span>
+            <span class="hint">Últimos 30 dias</span>
+          </div>
+          <div class="metric-card">
+            <span class="title">Tempo Médio Resposta</span>
+            <span class="value" id="rkpi-tempo-resposta">0 min</span>
+            <span class="hint">Decisão da Polícia</span>
+          </div>
+          <div class="metric-card">
+            <span class="title">Ocorrências</span>
+            <span class="value" id="rkpi-ocorrencias" style="color: var(--danger);">0</span>
+            <span class="hint" id="rkpi-ocorrencias-canc">0 ação(ões) cancelada(s)</span>
+          </div>
+        </div>
+
+        <!-- PAINÉIS DE ANÁLISE EM DUAS COLUNAS -->
+        <div class="two-col-grid">
+          <!-- RANKING POR AÇÃO -->
+          <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 20px;">
+            <h3 style="margin-bottom: 14px; display: flex; align-items: center; gap: 8px;">🏛️ Panorama por Ação RP</h3>
+            <div class="table-container" style="margin-top: 0;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Ação</th>
+                    <th>Total</th>
+                    <th>Aceitas</th>
+                    <th>Rejeitadas</th>
+                    <th>% Aprovação</th>
+                  </tr>
+                </thead>
+                <tbody id="t-rel-acoes"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- DESEMPENHO POLICIAL -->
+          <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 20px;">
+            <h3 style="margin-bottom: 14px; display: flex; align-items: center; gap: 8px;">👮 Análise do Efetivo Policial</h3>
+            <div class="table-container" style="margin-top: 0;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Oficial (nome no servidor)</th>
+                    <th>Total Avaliado</th>
+                    <th>Aprovadas</th>
+                    <th>Rejeitadas</th>
+                    <th>Ocorrências</th>
+                  </tr>
+                </thead>
+                <tbody id="t-rel-policiais"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <!-- MOTIVOS DE REJEIÇÃO RECORRENTES -->
+          <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 20px;">
+            <h3 style="margin-bottom: 14px; color: var(--danger); display: flex; align-items: center; gap: 8px;">🚫 Motivos de Rejeição Mais Frequentes</h3>
+            <div class="table-container" style="margin-top: 0;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Motivo Apontado pela Polícia</th>
+                    <th>Qtd Ocorrências</th>
+                  </tr>
+                </thead>
+                <tbody id="t-rel-motivos"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- RANKING DE FACÇÕES / SOLICITANTES -->
+          <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 20px;">
+            <h3 style="margin-bottom: 14px; display: flex; align-items: center; gap: 8px;">🦹 Principais Solicitantes / Facções</h3>
+            <div class="table-container" style="margin-top: 0;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Jogador (nome no servidor)</th>
+                    <th>Total</th>
+                    <th>Aceitas</th>
+                    <th>Rejeitadas</th>
+                    <th>Ocorrências</th>
+                  </tr>
+                </thead>
+                <tbody id="t-rel-jogadores"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- OCORRÊNCIAS REGISTRADAS PELA POLÍCIA -->
+        <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 20px; margin-top: 20px;">
+          <h3 style="margin-bottom: 14px; color: var(--danger); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            🚨 Ocorrências em Ações Aprovadas
+            <span id="rel-ocorrencias-tipos" style="font-size: 12px; font-weight: normal; display: flex; gap: 6px; flex-wrap: wrap;"></span>
+          </h3>
+          <div class="table-container" style="margin-top: 0;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nº</th>
+                  <th>Ação / Solicitação</th>
+                  <th>Data da Ação</th>
+                  <th>Jogador</th>
+                  <th>Motivo</th>
+                  <th>Descrição</th>
+                  <th>Registrada por</th>
+                  <th>Resultado</th>
+                  <th>Registrada em</th>
+                </tr>
+              </thead>
+              <tbody id="t-rel-ocorrencias"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TABELA DETALHADA COMPLETA -->
+        <h3 style="margin: 28px 0 12px; display: flex; justify-content: space-between; align-items: center;">
+          <span>📑 Histórico Detalhado de Todas as Ações</span>
+          <span id="rel-total-filtrado" style="font-size: 13px; color: var(--text-muted); font-weight: normal;"></span>
+        </h3>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Ação</th>
+                <th>Jogador</th>
+                <th>Data da Ação</th>
+                <th>Horário</th>
+                <th>Status</th>
+                <th>Decidido Por</th>
+                <th>Motivo / Justificativa</th>
+                <th>Solicitado Em</th>
+              </tr>
+            </thead>
+            <tbody id="t-rel-detalhes"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ABA 2: AÇÕES -->
+      <section id="tab-acoes" class="tab-pane">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <p style="color: var(--text-muted);">Gerencie as ações da cidade, efetivos mínimos e regras táticas.</p>
+          <button class="btn btn-success" onclick="abrirModalNovaAcao()">➕ Cadastrar Nova Ação</button>
+        </div>
+        <div class="acoes-grid" id="grid-acoes"></div>
+      </section>
+
+      <!-- ABA 3: HORÁRIOS & VAGAS -->
+      <section id="tab-horarios" class="tab-pane">
+        <!-- GRADE DIÁRIA -->
+        <div class="panel-card">
+          <div class="panel-card-header">
+            <div>
+              <h3>🔁 Grade Diária — Horários Fixos</h3>
+              <p>Cadastre <b>uma única vez</b> os horários de cada ação (ex.: 20:00 e 22:00). As vagas são abertas automaticamente todos os dias para <b id="grade-janela-txt">hoje e amanhã</b>, e as vagas vencidas sem uso são apagadas sozinhas — a lista nunca acumula registros.</p>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn btn-secondary btn-sm" onclick="sincronizarGrade()" title="Força a abertura/limpeza das vagas agora">🔄 Sincronizar agora</button>
+              <button class="btn btn-primary btn-sm" onclick="abrirModalGrade()">➕ Adicionar Horário Fixo</button>
+            </div>
+          </div>
+          <div id="grade-lista"></div>
+        </div>
+
+        <!-- VAGAS DO DIA -->
+        <div class="panel-card" style="padding-bottom: 8px;">
+          <div class="panel-card-header" style="margin-bottom: 10px;">
+            <div>
+              <h3>📅 Vagas do Dia</h3>
+              <p>Mostra apenas o dia selecionado. Use as datas abaixo para navegar.</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="abrirModalNovoHorario()" title="Vaga extra só para um dia específico, fora da grade">➕ Horário Extra (avulso)</button>
+          </div>
+          <div class="dias-nav" id="dias-nav"></div>
+          <div class="filtros-dia">
+            <input type="date" id="filtro-dia-data" class="form-control" title="Ir para uma data">
+            <select id="filtro-dia-acao" class="form-control"><option value="">Todas as ações</option></select>
+            <select id="filtro-dia-status" class="form-control">
+              <option value="">Todos os status</option>
+              <option value="DISPONIVEL">🟢 Disponível</option>
+              <option value="RESERVADO">🟡 Em análise</option>
+              <option value="AGENDADO">🔵 Agendado</option>
+              <option value="SUSPENSO">⚪ Suspenso</option>
+            </select>
+          </div>
+          <div class="table-container" style="margin-top: 10px; margin-bottom: 10px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Horário</th>
+                  <th>Ação</th>
+                  <th>Duração</th>
+                  <th>Status</th>
+                  <th>Jogador</th>
+                  <th>Origem</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="t-horarios"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 4: ANÁLISE POLICIAL -->
+      <section id="tab-solicitacoes" class="tab-pane">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <p style="color: var(--text-muted);">Análise operacional de solicitações enviadas por facções e jogadores.</p>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Ação</th>
+                <th>Solicitante</th>
+                <th>Data da Ação</th>
+                <th>Horário</th>
+                <th>Status</th>
+                <th>Ações de Análise</th>
+              </tr>
+            </thead>
+            <tbody id="t-solicitacoes"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ABA 5: CONFIGURAÇÕES -->
+      <section id="tab-configuracoes" class="tab-pane">
+        <div style="max-width: 800px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 24px;">
+          <h3 style="margin-bottom: 16px;">Configurações de Canais, Cargos e Regras</h3>
+          <form id="form-config">
+            <h4 style="color: var(--primary); margin: 20px 0 10px;">🛡️ IDs de Cargos</h4>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Cargo da Polícia Militar (ID)</label>
+                <input type="text" id="cfg-policia-role" class="form-control" placeholder="Ex: 888888888888888888">
+              </div>
+              <div class="form-group">
+                <label>Cargo de Administrador (ID)</label>
+                <input type="text" id="cfg-admin-role" class="form-control" placeholder="Ex: 999999999999999999">
+              </div>
+            </div>
+
+            <h4 style="color: var(--primary); margin: 20px 0 10px;">📢 IDs de Canais de Texto</h4>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Canal do Painel Público (ID)</label>
+                <input type="text" id="cfg-ch-painel" class="form-control">
+              </div>
+              <div class="form-group">
+                <label>Canal de Solicitações da Polícia (ID)</label>
+                <input type="text" id="cfg-ch-policia" class="form-control">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Canal de Anúncio de Ações Aprovadas (ID)</label>
+                <input type="text" id="cfg-ch-decisoes" class="form-control">
+              </div>
+              <div class="form-group">
+                <label>Canal de Horários Liberados Novamente (ID)</label>
+                <input type="text" id="cfg-ch-horarios" class="form-control">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Canal de Logs de Auditoria (ID)</label>
+              <input type="text" id="cfg-ch-logs" class="form-control">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Canal de Ações Negadas (ID)</label>
+                <input type="text" id="cfg-ch-negadas" class="form-control" placeholder="Ex.: 1562836740429971521">
+                <small style="color: var(--text-muted);">Recebe o aviso de cada ação rejeitada, marcando o jogador.</small>
+              </div>
+              <div class="form-group">
+                <label>Canal do Painel de Avisos (ID)</label>
+                <input type="text" id="cfg-ch-painel-avisos" class="form-control" placeholder="Ex.: 1562836740429971518">
+                <small style="color: var(--text-muted);">Onde fica o embed com o botão "Enviar Aviso".</small>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Canal dos Avisos da Polícia (ID)</label>
+                <input type="text" id="cfg-ch-avisos" class="form-control" placeholder="Ex.: 1562836740429971523">
+                <small style="color: var(--text-muted);">Para onde os avisos enviados pelo botão são publicados.</small>
+              </div>
+              <div class="form-group" style="display: flex; align-items: flex-end;">
+                <button type="button" class="btn btn-primary" onclick="publicarPainelAvisos()">📢 Publicar/Atualizar Painel de Avisos</button>
+              </div>
+            </div>
+
+            <h4 style="color: var(--primary); margin: 20px 0 10px;">⏱️ Parâmetros Operacionais</h4>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Fuso Horário Oficial</label>
+                <input type="text" id="cfg-timezone" class="form-control" value="America/Belem">
+              </div>
+              <div class="form-group">
+                <label>🟢 Pequeno Porte — Antecedência Mínima (Minutos)</label>
+                <input type="number" id="cfg-antecedencia-pequeno" class="form-control" value="30" min="0" max="1440">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>🟡 Médio Porte — Antecedência Mínima (Minutos)</label>
+                <input type="number" id="cfg-antecedencia-medio" class="form-control" value="60" min="0" max="1440">
+              </div>
+              <div class="form-group">
+                <label>🔴 Grande Porte — Antecedência Mínima (Minutos)</label>
+                <input type="number" id="cfg-antecedencia-grande" class="form-control" value="60" min="0" max="1440">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Limite Máximo de Dias no Futuro</label>
+                <input type="number" id="cfg-max-dias" class="form-control" value="7">
+              </div>
+              <div class="form-group">
+                <label>Intervalo Mínimo Entre Ações (Minutos)</label>
+                <input type="number" id="cfg-intervalo" class="form-control" value="15">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>🔁 Grade Diária: abrir vagas com quantos dias de antecedência</label>
+                <input type="number" id="cfg-grade-dias" class="form-control" value="1" min="0" max="14">
+                <small style="color: var(--text-muted);">0 = só as vagas de hoje • 1 = hoje e amanhã • limitado ao "Limite Máximo de Dias no Futuro"</small>
+              </div>
+              <div class="form-group">
+                <label>🧹 Apagar mensagens privadas do painel após (segundos sem uso)</label>
+                <input type="number" id="cfg-efemeras-seg" class="form-control" value="60" min="0" max="840">
+                <small style="color: var(--text-muted);">Respostas "Somente você pode ver" dos jogadores somem sozinhas • 0 = nunca • máx. 840 (14 min, limite do Discord)</small>
+              </div>
+            </div>
+            <div class="form-group">
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" id="cfg-somente-hoje" checked>
+                📅 Jogadores só podem marcar ações para o <b>dia de hoje</b>
+              </label>
+              <small style="color: var(--text-muted);">No Discord só aparecem as vagas de hoje e pedidos para outros dias são recusados. A administração continua podendo abrir vagas futuras.</small>
+            </div>
+
+            <h4 style="color: var(--primary); margin: 20px 0 10px;">📊 Limites Diários por Porte de Ação</h4>
+            <div class="form-row">
+              <div class="form-group">
+                <label>🔴 Ações Grande Porte / Dia</label>
+                <input type="number" id="cfg-max-grande" class="form-control" value="1" min="0">
+                <small style="color: var(--text-muted);">0 = Sem limite</small>
+              </div>
+              <div class="form-group">
+                <label>🟡 Ações Médio Porte / Dia</label>
+                <input type="number" id="cfg-max-medio" class="form-control" value="2" min="0">
+                <small style="color: var(--text-muted);">0 = Sem limite</small>
+              </div>
+              <div class="form-group">
+                <label>🌐 Limite Total Geral / Dia</label>
+                <input type="number" id="cfg-max-total" class="form-control" value="3" min="0">
+                <small style="color: var(--text-muted);">0 = Sem limite</small>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="margin-top: 10px;">💾 Salvar Configurações</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ABA 6: BACKUPS & AUDITORIA -->
+      <section id="tab-backups" class="tab-pane">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <div>
+            <h3>Armazenamento SQLite & Cópias de Segurança</h3>
+            <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Gerenciamento atômico de snapshots locais com integridade certificada.</p>
+          </div>
+          <button class="btn btn-success" onclick="criarBackupManual()">💾 Criar Backup Imediato</button>
+        </div>
+
+        <h4 style="margin: 20px 0 10px;">📂 Backups Disponíveis para Download</h4>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Arquivo</th>
+                <th>Tamanho</th>
+                <th>Criado Em</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="t-backups"></tbody>
+          </table>
+        </div>
+
+        <h4 style="margin: 30px 0 10px;">📜 Últimos Logs de Auditoria</h4>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Data/Hora</th>
+                <th>Operação</th>
+                <th>Responsável</th>
+                <th>Entidade</th>
+                <th>Justificativa / Detalhes</th>
+              </tr>
+            </thead>
+            <tbody id="t-auditoria"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- MODAL: NOVA AÇÃO -->
+  <div id="modal-acao" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-acao-titulo">🏛️ Cadastrar Nova Ação de Roleplay</h3>
+        <button class="modal-close" onclick="fecharModal('modal-acao')">&times;</button>
+      </div>
+      <form id="form-nova-acao">
+        <div id="acao-aviso-modo" style="display: none; font-size: 12px; color: var(--text-muted); background: rgba(255,255,255,0.04); border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px;"></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Nome da Ação</label>
+            <input type="text" id="acao-nome" class="form-control" placeholder="Ex: Joalheria, Banco Central" required>
+          </div>
+          <div class="form-group">
+            <label>Categoria</label>
+            <input type="text" id="acao-categoria" class="form-control" placeholder="Ex: Assalto Médio, Furto" required>
+          </div>
+          <div class="form-group">
+            <label>Porte da Ação</label>
+            <select id="acao-porte" class="form-control">
+              <option value="MEDIO" selected>🟡 Médio Porte</option>
+              <option value="GRANDE">🔴 Grande Porte</option>
+              <option value="PEQUENO">🟢 Pequeno Porte</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Descrição da Ação</label>
+          <textarea id="acao-descricao" class="form-control" rows="2" placeholder="Resumo e dinâmica da ação..." required></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Criminosos (Mín / Máx)</label>
+            <div style="display: flex; gap: 8px;">
+              <input type="number" id="acao-min-crim" class="form-control" placeholder="Mín (ex: 6)" required>
+              <input type="number" id="acao-max-crim" class="form-control" placeholder="Máx (ex: 8)" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Polícia (Mín / Máx)</label>
+            <div style="display: flex; gap: 8px;">
+              <input type="number" id="acao-min-pol" class="form-control" placeholder="Mín (ex: 8)" required>
+              <input type="number" id="acao-max-pol" class="form-control" placeholder="Máx (ex: 10)" required>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Regra de Proporção</label>
+            <input type="text" id="acao-proporcao" class="form-control" placeholder="Ex: 2 policiais a mais que criminosos" required>
+          </div>
+          <div class="form-group">
+            <label>Armamento Mínimo</label>
+            <input type="text" id="acao-armamento" class="form-control" placeholder="Ex: Submetralhadora, Fuzil" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Negociação Obrigatória?</label>
+            <select id="acao-negociacao" class="form-control">
+              <option value="true">Sim (Obrigatória)</option>
+              <option value="false">Não</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Saída Liberada após Início?</label>
+            <select id="acao-saida" class="form-control">
+              <option value="true">Sim (Pode sair do local)</option>
+              <option value="false">Não (Encurralado)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Permitido Veículos Utilitários?</label>
+            <select id="acao-utilitarios" class="form-control">
+              <option value="true">Sim</option>
+              <option value="false">Não</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>URL da Imagem / Perímetro</label>
+            <input type="url" id="acao-imagem" class="form-control" placeholder="https://i.imgur.com/...">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Locais Proibidos</label>
+          <input type="text" id="acao-proibidos" class="form-control" placeholder="Ex: Interior da Prefeitura, Hospital">
+        </div>
+        <div class="form-group">
+          <label>Restrições Específicas</label>
+          <input type="text" id="acao-restricoes" class="form-control" placeholder="Ex: Proibido atirar antes do fim da negociação">
+        </div>
+        <div class="form-group">
+          <label>Regras Adicionais</label>
+          <textarea id="acao-regras-adic" class="form-control" rows="2" placeholder="Regras de fuga, disparos, reféns..."></textarea>
+        </div>
+        <div id="acao-opcoes-clone" style="display: none; margin-bottom: 14px; padding: 12px; border: 1px dashed var(--card-border); border-radius: 8px;">
+          <div style="font-weight: 600; font-size: 13px; margin-bottom: 8px;">📄 Opções da cópia</div>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 6px; cursor: pointer;">
+            <input type="checkbox" id="clone-copiar-horarios"> Copiar a grade diária e os horários extras futuros da ação original
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
+            <input type="checkbox" id="clone-ativar"> Ativar imediatamente (se desmarcado, a cópia nasce SUSPENSA para revisão)
+          </label>
+        </div>
+        <button type="submit" id="btn-salvar-acao" class="btn btn-primary" style="width: 100%; justify-content: center;">Salvar Nova Ação</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVO HORÁRIO -->
+  <div id="modal-horario" class="modal-overlay">
+    <div class="modal-box" style="max-width: 450px;">
+      <div class="modal-header">
+        <h3>⏰ Horário Extra (somente neste dia)</h3>
+        <button class="modal-close" onclick="fecharModal('modal-horario')">&times;</button>
+      </div>
+      <form id="form-novo-horario">
+        <div class="form-group">
+          <label>Ação</label>
+          <select id="horario-acao-id" class="form-control" required></select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Data</label>
+            <input type="date" id="horario-data" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label>Horário (HH:MM)</label>
+            <input type="time" id="horario-hora" class="form-control" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Duração Estimada (Minutos)</label>
+          <input type="number" id="horario-duracao" class="form-control" value="60" required>
+        </div>
+        <div class="form-group">
+          <label>Observações (Opcional)</label>
+          <input type="text" id="horario-obs" class="form-control" placeholder="Ex: Horário noturno">
+        </div>
+        <small style="display: block; color: var(--text-muted); margin-bottom: 12px;">Para horários que se repetem todos os dias, use a <b>Grade Diária</b>.</small>
+        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">Adicionar Horário Extra</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: HORÁRIO FIXO (GRADE DIÁRIA) -->
+  <div id="modal-grade" class="modal-overlay">
+    <div class="modal-box" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 id="modal-grade-titulo">🔁 Adicionar Horário Fixo</h3>
+        <button class="modal-close" onclick="fecharModal('modal-grade')">&times;</button>
+      </div>
+      <form id="form-grade">
+        <div class="form-group">
+          <label>Ação</label>
+          <select id="grade-acao-id" class="form-control" required></select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Horário (HH:MM)</label>
+            <input type="time" id="grade-hora" class="form-control" value="20:00" required>
+          </div>
+          <div class="form-group">
+            <label>Duração (minutos)</label>
+            <input type="number" id="grade-duracao" class="form-control" value="60" min="5" max="720" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Dias da semana</label>
+          <div class="dias-semana-sel" id="grade-dias">
+            <label><input type="checkbox" value="1" checked> Seg</label>
+            <label><input type="checkbox" value="2" checked> Ter</label>
+            <label><input type="checkbox" value="3" checked> Qua</label>
+            <label><input type="checkbox" value="4" checked> Qui</label>
+            <label><input type="checkbox" value="5" checked> Sex</label>
+            <label><input type="checkbox" value="6" checked> Sáb</label>
+            <label><input type="checkbox" value="0" checked> Dom</label>
+          </div>
+          <small style="color: var(--text-muted);">Desmarque os dias em que esta ação não acontece neste horário.</small>
+        </div>
+        <div class="form-group">
+          <label>Observações (opcional)</label>
+          <input type="text" id="grade-obs" class="form-control" placeholder="Aparece junto da vaga">
+        </div>
+        <div class="form-group" id="grade-ativo-wrap" style="display: none;">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="grade-ativo" checked> Horário ativo (desmarque para pausar sem apagar)
+          </label>
+        </div>
+        <button type="submit" id="btn-salvar-grade" class="btn btn-primary" style="width: 100%; justify-content: center;">Salvar Horário Fixo</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REJEITAR SOLICITAÇÃO -->
+  <div id="modal-rejeitar" class="modal-overlay">
+    <div class="modal-box" style="max-width: 450px;">
+      <div class="modal-header">
+        <h3 style="color: var(--danger);">❌ Rejeitar Solicitação Policial</h3>
+        <button class="modal-close" onclick="fecharModal('modal-rejeitar')">&times;</button>
+      </div>
+      <form id="form-rejeitar-sol">
+        <input type="hidden" id="rejeitar-sol-id">
+        <div class="form-group">
+          <label>Motivo da Rejeição (Obrigatório)</label>
+          <textarea id="rejeitar-motivo" class="form-control" rows="3" placeholder="Informe a justificativa policial da rejeição..." required minlength="5"></textarea>
+        </div>
+        <button type="submit" class="btn btn-danger" style="width: 100%; justify-content: center;">Confirmar Rejeição & Liberar Horário</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST DE NOTIFICAÇÃO -->
+  <div id="toast"></div>
+
+  <script>
+    // Gerenciador de armazenamento seguro com fallback de memória (resistente a iframes com sandbox restrito)
+    const memStorage = {};
+    const safeStorage = {
+      get: function(key) {
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            return window.localStorage.getItem(key);
+          }
+        } catch (e) {}
+        return memStorage[key] || null;
+      },
+      set: function(key, val) {
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem(key, val);
+          }
+        } catch (e) {}
+        memStorage[key] = val;
+      },
+      remove: function(key) {
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.removeItem(key);
+          }
+        } catch (e) {}
+        delete memStorage[key];
+      }
+    };
+
+    let tokenAuth = safeStorage.get('fivem_acoes_token') || '';
+    let dadosRelatorioCache = null;
+    let acoesCache = {};
+    let gradeCache = [];
+    let gradeDiasAbertos = 1;
+    let gradeEditandoId = null;
+    let diaSelecionado = '';
+    let hojeServidor = '';
+    let modoModalAcao = { modo: 'criar', id: null };
+
+    function escapeHtml(valor) {
+      return String(valor == null ? '' : valor)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      if (!t) return;
+      t.textContent = msg;
+      t.style.background = isError ? 'var(--danger)' : 'var(--success)';
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 3500);
+    }
+
+    function safeConfirm(msg) {
+      try {
+        return window.confirm(msg);
+      } catch (e) {
+        return true;
+      }
+    }
+
+    function safePrompt(msg, defaultVal = '') {
+      try {
+        const val = window.prompt(msg, defaultVal);
+        return val !== null ? val : '';
+      } catch (e) {
+        return defaultVal || 'Ação executada via painel web';
+      }
+    }
+
+    async function apiFetch(url, options = {}) {
+      options.headers = options.headers || {};
+      if (tokenAuth) {
+        options.headers['Authorization'] = 'Bearer ' + tokenAuth;
+      }
+      const res = await fetch(url, options);
+      if (res.status === 401) {
+        tokenAuth = '';
+        safeStorage.remove('fivem_acoes_token');
+        const overlay = document.getElementById('login-overlay');
+        if (overlay) overlay.style.display = 'flex';
+        throw new Error('Não autenticado');
+      }
+      return res.json();
+    }
+
+    async function checkAuth() {
+      const overlay = document.getElementById('login-overlay');
+      if (!tokenAuth) {
+        if (overlay) overlay.style.display = 'flex';
+        return;
+      }
+
+      // Valida o token contra a API antes de remover o overlay
+      try {
+        const res = await fetch('/api/stats', {
+          headers: { 'Authorization': 'Bearer ' + tokenAuth }
+        });
+        if (res.ok) {
+          if (overlay) overlay.style.display = 'none';
+          carregarTudo();
+        } else {
+          tokenAuth = '';
+          safeStorage.remove('fivem_acoes_token');
+          if (overlay) overlay.style.display = 'flex';
+        }
+      } catch (err) {
+        // Em caso de falha de conexão inicial, exibe o overlay
+        if (overlay) overlay.style.display = 'flex';
+      }
+    }
+
+    // Formulário de Login
+    const formLogin = document.getElementById('form-login');
+    if (formLogin) {
+      formLogin.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const inputSenha = document.getElementById('input-senha');
+        const pass = inputSenha ? inputSenha.value.trim() : '';
+        const errorBox = document.getElementById('login-error');
+        const btnSubmit = document.getElementById('btn-login-submit');
+
+        if (errorBox) errorBox.style.display = 'none';
+        if (btnSubmit) {
+          btnSubmit.disabled = true;
+          btnSubmit.textContent = 'Verificando...';
+        }
+
+        try {
+          const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: pass })
+          });
+          const data = await res.json();
+          if (res.ok && data.sucesso) {
+            tokenAuth = data.token;
+            safeStorage.set('fivem_acoes_token', tokenAuth);
+            const overlay = document.getElementById('login-overlay');
+            if (overlay) overlay.style.display = 'none';
+            showToast('Login realizado com sucesso!');
+            carregarTudo();
+          } else {
+            if (errorBox) {
+              errorBox.textContent = data.motivo || 'Senha incorreta. Tente novamente.';
+              errorBox.style.display = 'block';
+            }
+          }
+        } catch (err) {
+          if (errorBox) {
+            errorBox.textContent = 'Erro de comunicação com o servidor backend. Verifique se o servidor está online.';
+            errorBox.style.display = 'block';
+          }
+        } finally {
+          if (btnSubmit) {
+            btnSubmit.disabled = false;
+            btnSubmit.textContent = 'Entrar no Painel';
+          }
+        }
+      });
+    }
+
+    // Botão para alternar visibilidade da senha
+    const btnToggle = document.getElementById('btn-toggle-senha');
+    if (btnToggle) {
+      btnToggle.addEventListener('click', () => {
+        const inputSenha = document.getElementById('input-senha');
+        if (inputSenha) {
+          if (inputSenha.type === 'password') {
+            inputSenha.type = 'text';
+            btnToggle.textContent = '🔒';
+          } else {
+            inputSenha.type = 'password';
+            btnToggle.textContent = '👁️';
+          }
+        }
+      });
+    }
+
+    function fazerLogout() {
+      tokenAuth = '';
+      safeStorage.remove('fivem_acoes_token');
+      const overlay = document.getElementById('login-overlay');
+      if (overlay) overlay.style.display = 'flex';
+      const inputSenha = document.getElementById('input-senha');
+      if (inputSenha) inputSenha.value = '';
+      const errorBox = document.getElementById('login-error');
+      if (errorBox) errorBox.style.display = 'none';
+    }
+
+    function trocarAba(abaId) {
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+
+      const pane = document.getElementById('tab-' + abaId);
+      if (pane) pane.classList.add('active');
+
+      const titulos = {
+        'visao-geral': 'Visão Geral da Cidade',
+        'relatorios': 'Relatório Geral & Panorama das Ações',
+        'acoes': 'Gerenciamento de Ações de Roleplay',
+        'horarios': 'Grade de Horários & Disponibilidade',
+        'solicitacoes': 'Central de Decisões da Polícia',
+        'configuracoes': 'Configurações de Canais e Regras',
+        'backups': 'Armazenamento SQLite & Auditoria',
+      };
+      document.getElementById('page-title').textContent = titulos[abaId] || 'Painel de Ações';
+
+      const items = document.querySelectorAll('.nav-item');
+      if (abaId === 'visao-geral') items[0].classList.add('active');
+      if (abaId === 'relatorios') {
+        items[1].classList.add('active');
+        carregarRelatorioGeral();
+      }
+      if (abaId === 'acoes') items[2].classList.add('active');
+      if (abaId === 'horarios') items[3].classList.add('active');
+      if (abaId === 'solicitacoes') items[4].classList.add('active');
+      if (abaId === 'configuracoes') items[5].classList.add('active');
+      if (abaId === 'backups') items[6].classList.add('active');
+    }
+
+    function abrirModal(id) { document.getElementById(id).style.display = 'flex'; }
+    function fecharModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    async function sincronizarPainelDiscord() {
+      try {
+        const res = await apiFetch('/api/painel/sincronizar', { method: 'POST' });
+        if (res.sucesso) {
+          showToast('Painel no Discord sincronizado com sucesso!');
+        } else {
+          showToast(res.motivo || 'Erro ao sincronizar', true);
+        }
+      } catch (e) {
+        showToast('Falha na comunicação com o Discord', true);
+      }
+    }
+
+    async function publicarPainelAvisos() {
+      try {
+        const res = await apiFetch('/api/painel/avisos/publicar', { method: 'POST' });
+        if (res.sucesso) showToast('Painel de avisos publicado/atualizado no Discord!');
+        else showToast(res.motivo || 'Erro ao publicar o painel de avisos', true);
+      } catch (e) {
+        showToast('Falha na comunicação com o Discord', true);
+      }
+    }
+
+    async function carregarTudo() {
+      await Promise.all([
+        carregarStats(),
+        carregarAcoes(),
+        carregarHorarios(),
+        carregarSolicitacoes(),
+        carregarConfig(),
+        carregarBackups(),
+        carregarAuditoria(),
+        carregarRelatorioGeral()
+      ]);
+    }
+
+    async function carregarStats() {
+      try {
+        const data = await apiFetch('/api/stats');
+        document.getElementById('m-acoes-ativas').textContent = data.acoesAtivas;
+        document.getElementById('m-horarios-livres').textContent = data.horariosLivres;
+        document.getElementById('m-sol-pendentes').textContent = data.solicitacoesPendentes;
+        document.getElementById('m-sol-agendadas').textContent = data.acoesAgendadas;
+      } catch {}
+    }
+
+    // ==========================================
+    // FUNÇÕES DO RELATÓRIO GERAL (NOVA ABA)
+    // ==========================================
+    async function carregarRelatorioGeral() {
+      try {
+        const periodo = document.getElementById('rel-periodo').value;
+        const status = document.getElementById('rel-status').value;
+        const url = `/api/relatorios?periodo=${encodeURIComponent(periodo)}&status=${encodeURIComponent(status)}`;
+
+        const data = await apiFetch(url);
+        dadosRelatorioCache = data;
+
+        // Atualiza KPIs
+        document.getElementById('rkpi-total').textContent = data.kpis.totalSolicitacoes;
+        document.getElementById('rkpi-aprovadas').textContent = data.kpis.totalAprovadas;
+        document.getElementById('rkpi-taxa-aprov').textContent = 'Taxa de Aprovação: ' + data.kpis.taxaAprovacao;
+        document.getElementById('rkpi-rejeitadas').textContent = data.kpis.totalRejeitadas;
+        document.getElementById('rkpi-taxa-rejeic').textContent = 'Taxa de Rejeição: ' + data.kpis.taxaRejeicao;
+        document.getElementById('rkpi-canceladas').textContent = data.kpis.totalCanceladas;
+        document.getElementById('rkpi-semana').textContent = data.kpis.acoesEstaSemana;
+        document.getElementById('rkpi-mes').textContent = data.kpis.acoesEsteMes;
+        document.getElementById('rkpi-tempo-resposta').textContent = data.kpis.tempoMedioDecisaoMinutos + ' min';
+        document.getElementById('rkpi-ocorrencias').textContent = data.kpis.totalOcorrencias || 0;
+        document.getElementById('rkpi-ocorrencias-canc').textContent = (data.kpis.acoesCanceladasPorOcorrencia || 0) + ' ação(ões) cancelada(s)';
+
+        // Tabela Panorama por Ação
+        const tbodyAcoes = document.getElementById('t-rel-acoes');
+        tbodyAcoes.innerHTML = '';
+        if (data.porAcao.length === 0) {
+          tbodyAcoes.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Nenhum dado no período.</td></tr>';
+        } else {
+          data.porAcao.forEach(a => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td><b>${a.nome}</b> <small style="color: var(--text-muted);">(${a.categoria})</small></td>
+              <td><b>${a.total}</b></td>
+              <td style="color: var(--primary);">${a.aprovadas}</td>
+              <td style="color: var(--danger);">${a.rejeitadas}</td>
+              <td><span class="badge badge-info">${a.taxaAprovacao}</span></td>
+            `;
+            tbodyAcoes.appendChild(tr);
+          });
+        }
+
+        // Tabela Efetivo Policial
+        const tbodyPol = document.getElementById('t-rel-policiais');
+        tbodyPol.innerHTML = '';
+        if (data.porPolicial.length === 0) {
+          tbodyPol.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Nenhuma avaliação policial registrada.</td></tr>';
+        } else {
+          data.porPolicial.forEach(p => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td><b>${escapeHtml(p.policial_tag)}</b></td>
+              <td><b>${p.totalDecisoes}</b></td>
+              <td style="color: var(--success);">${p.aprovadas}</td>
+              <td style="color: var(--danger);">${p.rejeitadas}</td>
+              <td style="color: var(--warning);">${p.ocorrencias || 0}</td>
+            `;
+            tbodyPol.appendChild(tr);
+          });
+        }
+
+        // Tabela Motivos de Rejeição
+        const tbodyMotivos = document.getElementById('t-rel-motivos');
+        tbodyMotivos.innerHTML = '';
+        if (data.motivosRejeicao.length === 0) {
+          tbodyMotivos.innerHTML = '<tr><td colspan="2" style="text-align: center; color: var(--text-muted);">Nenhuma rejeição registrada no período selecionado.</td></tr>';
+        } else {
+          data.motivosRejeicao.forEach(m => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td><span style="color: var(--danger);">•</span> ${escapeHtml(m.motivo)}</td>
+              <td><span class="badge badge-danger">${m.ocorrencias}x</span></td>
+            `;
+            tbodyMotivos.appendChild(tr);
+          });
+        }
+
+        // Tabela Jogadores / Facções
+        const tbodyJog = document.getElementById('t-rel-jogadores');
+        tbodyJog.innerHTML = '';
+        if (data.porJogador.length === 0) {
+          tbodyJog.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Nenhum pedido de jogador.</td></tr>';
+        } else {
+          data.porJogador.slice(0, 10).forEach(j => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td><b>${escapeHtml(j.jogador_tag)}</b></td>
+              <td><b>${j.total}</b></td>
+              <td style="color: var(--success);">${j.aprovadas}</td>
+              <td style="color: var(--danger);">${j.rejeitadas}</td>
+              <td style="color: var(--warning);">${j.ocorrencias || 0}</td>
+            `;
+            tbodyJog.appendChild(tr);
+          });
+        }
+
+        renderOcorrenciasRelatorio(data.ocorrencias || [], data.ocorrenciasPorTipo || []);
+        renderTabelaDetalhesRelatorio(data.itens);
+      } catch (err) {
+        console.error('Erro ao carregar relatório:', err);
+      }
+    }
+
+    function renderOcorrenciasRelatorio(lista, porTipo) {
+      const tipos = document.getElementById('rel-ocorrencias-tipos');
+      tipos.innerHTML = porTipo.map(t => `<span class="badge badge-danger">${escapeHtml(t.rotulo)}: ${t.total}</span>`).join('');
+      const tbody = document.getElementById('t-rel-ocorrencias');
+      tbody.innerHTML = '';
+      if (lista.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: var(--text-muted);">Nenhuma ocorrência registrada no período selecionado.</td></tr>';
+        return;
+      }
+      lista.forEach(o => {
+        const tr = document.createElement('tr');
+        const link = o.mensagem_url && /^https:\/\/(discord\.com|ptb\.discord\.com|canary\.discord\.com)\//.test(o.mensagem_url)
+          ? ` <a href="${escapeHtml(o.mensagem_url)}" target="_blank" rel="noopener" title="Abrir no Discord">🔗</a>` : '';
+        tr.innerHTML = `
+          <td>#${o.id}${link}</td>
+          <td><b>${escapeHtml(o.acao_nome)}</b> <small style="color: var(--text-muted);">(sol. #${o.solicitacao_id})</small></td>
+          <td>${escapeHtml(o.horario_data)} ${escapeHtml(o.horario_hora_inicio)}</td>
+          <td>${escapeHtml(o.jogador_tag)}</td>
+          <td><span class="badge badge-warning">${escapeHtml(o.tipo_rotulo)}</span></td>
+          <td><small>${escapeHtml(o.descricao)}${o.envolvidos ? '<br><span style="color: var(--text-muted);">Envolvidos: ' + escapeHtml(o.envolvidos) + '</span>' : ''}</small></td>
+          <td>${escapeHtml(o.policial_tag)}</td>
+          <td>${o.acao_cancelada ? '<span class="badge badge-danger">Ação cancelada</span>' : '<span class="badge badge-neutral">Somente registro</span>'}</td>
+          <td><small>${new Date(o.criado_em).toLocaleString('pt-BR')}</small></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderTabelaDetalhesRelatorio(itens) {
+      const tbody = document.getElementById('t-rel-detalhes');
+      tbody.innerHTML = '';
+      document.getElementById('rel-total-filtrado').textContent = `Total exibido: ${itens.length} registro(s)`;
+
+      if (itens.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: var(--text-muted);">Nenhum registro encontrado para os filtros selecionados.</td></tr>';
+        return;
+      }
+
+      itens.forEach(s => {
+        let badgeClass = 'badge-neutral';
+        if (s.status === 'APROVADA') badgeClass = 'badge-info';
+        if (s.status === 'PENDENTE') badgeClass = 'badge-warning';
+        if (s.status === 'REJEITADA') badgeClass = 'badge-danger';
+        if (s.status === 'CONCLUIDA') badgeClass = 'badge-success';
+
+        let justificativa = '-';
+        if (s.motivo_rejeicao) justificativa = `<span style="color: var(--danger);">Rejeição: ${s.motivo_rejeicao}</span>`;
+        if (s.motivo_cancelamento) justificativa = `<span style="color: var(--warning);">${s.motivo_cancelamento}</span>`;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>#${s.id}</td>
+          <td><b>${s.acao_nome}</b> <small style="color: var(--text-muted);">(${s.acao_categoria})</small></td>
+          <td>${escapeHtml(s.jogador_tag)}</td>
+          <td>${s.horario_data}</td>
+          <td>${s.horario_hora_inicio} (${s.horario_duracao}m)</td>
+          <td><span class="badge ${badgeClass}">${s.status}</span></td>
+          <td>${s.policial_tag ? escapeHtml(s.policial_tag) : '-'}</td>
+          <td><small>${justificativa}</small></td>
+          <td><small>${new Date(s.solicitada_em).toLocaleString('pt-BR')}</small></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function filtrarTabelaRelatorio() {
+      if (!dadosRelatorioCache) return;
+      const termo = document.getElementById('rel-busca').value.toLowerCase().trim();
+      if (!termo) {
+        renderTabelaDetalhesRelatorio(dadosRelatorioCache.itens);
+        return;
+      }
+
+      const filtrados = dadosRelatorioCache.itens.filter(i => {
+        return (
+          i.acao_nome.toLowerCase().includes(termo) ||
+          i.jogador_tag.toLowerCase().includes(termo) ||
+          (i.policial_tag && i.policial_tag.toLowerCase().includes(termo)) ||
+          (i.motivo_rejeicao && i.motivo_rejeicao.toLowerCase().includes(termo)) ||
+          i.status.toLowerCase().includes(termo)
+        );
+      });
+
+      renderTabelaDetalhesRelatorio(filtrados);
+    }
+
+    function exportarRelatorioCSV() {
+      const periodo = document.getElementById('rel-periodo').value;
+      const status = document.getElementById('rel-status').value;
+      const url = `/api/relatorios/export-csv?periodo=${encodeURIComponent(periodo)}&status=${encodeURIComponent(status)}&token=${encodeURIComponent(tokenAuth)}`;
+      window.open(url, '_blank');
+    }
+
+    async function carregarAcoes() {
+      try {
+        const [acoes, gradeResp] = await Promise.all([apiFetch('/api/acoes'), apiFetch('/api/grade')]);
+        gradeCache = gradeResp.grade || [];
+        gradeDiasAbertos = gradeResp.dias_abertos ?? 1;
+        const grid = document.getElementById('grid-acoes');
+        grid.innerHTML = '';
+        acoesCache = {};
+        acoes.forEach(a => { acoesCache[a.id] = a; });
+
+        if (!acoes.length) {
+          grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 40px 20px; color: var(--text-muted);">Nenhuma ação cadastrada ainda. Clique em <b>➕ Cadastrar Nova Ação</b> para começar.</div>';
+        }
+
+        const selHorario = document.getElementById('horario-acao-id');
+        const selGrade = document.getElementById('grade-acao-id');
+        const selFiltro = document.getElementById('filtro-dia-acao');
+        const filtroAtual = selFiltro.value;
+        selHorario.innerHTML = '';
+        selGrade.innerHTML = '';
+        selFiltro.innerHTML = '<option value="">Todas as ações</option>';
+
+        acoes.forEach(a => {
+          let regras = {};
+          try { regras = JSON.parse(a.regras); } catch {}
+
+          const opt = '<option value="' + a.id + '">' + escapeHtml(a.nome) + ' (' + escapeHtml(a.categoria) + ')</option>';
+          selHorario.innerHTML += opt;
+          selGrade.innerHTML += opt;
+          selFiltro.innerHTML += '<option value="' + a.id + '">' + escapeHtml(a.nome) + '</option>';
+
+          const isAtiva = a.status === 'ATIVA';
+          const porteBadge = a.porte === 'GRANDE' ? '🔴 Grande Porte' : a.porte === 'PEQUENO' ? '🟢 Pequeno Porte' : '🟡 Médio Porte';
+          const card = document.createElement('div');
+          card.className = 'acao-card';
+          card.innerHTML = `
+            ${a.imagem_url
+              ? `<img src="${escapeHtml(a.imagem_url)}" alt="${escapeHtml(a.nome)}" onerror="this.style.display='none'">`
+              : `<div style="height: 90px; display: flex; align-items: center; justify-content: center; font-size: 34px; background: rgba(255,255,255,0.03);">🏛️</div>`}
+            <div class="acao-card-body">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <h3 style="margin: 0;">${escapeHtml(a.nome)} <span style="font-size: 11px; color: var(--text-muted); font-weight: 400;">#${a.id}</span></h3>
+                <span class="badge ${isAtiva ? 'badge-success' : 'badge-danger'}">${a.status}</span>
+              </div>
+              <span style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; background: rgba(255,255,255,0.06); display: inline-block; margin-bottom: 6px;">${porteBadge}</span>
+              <p style="font-size: 13px; color: var(--text-muted);">${escapeHtml(a.descricao)}</p>
+              <div style="font-size: 12px; display: flex; flex-direction: column; gap: 4px; margin-top: 6px;">
+                <span>🦹 Criminosos: <b>${regras.min_criminosos || 1} a ${regras.max_criminosos || 10}</b></span>
+                <span>👮 Polícia: <b>${regras.min_policiais || 1} a ${regras.max_policiais || 10}</b></span>
+                <span>🔫 Armamento: <b>${escapeHtml(regras.armamento_minimo || 'Padrão')}</b></span>
+                <span>🔁 Horários diários: <b>${horariosFixosTexto(a.id)}</b></span>
+              </div>
+            </div>
+            <div class="acao-card-footer" style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;">
+              <button class="btn btn-sm btn-primary" onclick="abrirModalEditarAcao(${a.id})" title="Editar dados e regras desta ação">✏️ Editar</button>
+              <button class="btn btn-sm btn-secondary" onclick="abrirModalClonarAcao(${a.id})" title="Criar uma nova ação a partir desta">📄 Clonar</button>
+              <button class="btn btn-sm ${isAtiva ? 'btn-secondary' : 'btn-success'}" onclick="toggleStatusAcao(${a.id}, '${isAtiva ? 'SUSPENSA' : 'ATIVA'}')">
+                ${isAtiva ? 'Suspender' : 'Ativar'}
+              </button>
+              <button class="btn btn-sm btn-danger" onclick="excluirAcao(${a.id})">
+                🗑️ Excluir
+              </button>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+        selFiltro.value = filtroAtual;
+        renderizarGrade();
+      } catch {}
+    }
+
+    async function toggleStatusAcao(id, novoStatus) {
+      const res = await apiFetch('/api/acoes/' + id + '/status', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: novoStatus })
+      });
+      if (res.sucesso) {
+        showToast('Ação alterada para ' + novoStatus);
+        carregarAcoes();
+        carregarHorarios();
+        carregarStats();
+      }
+    }
+
+    async function excluirAcao(id) {
+      const nome = (acoesCache[id] && acoesCache[id].nome) || ('#' + id);
+      if (!safeConfirm(`Tem certeza de que deseja EXCLUIR permanentemente a ação "${nome}" e todos os horários vinculados?`)) {
+        return;
+      }
+      const res = await apiFetch('/api/acoes/' + id, { method: 'DELETE' });
+      if (res.sucesso) {
+        showToast(`Ação "${nome}" excluída com sucesso!`);
+        carregarAcoes();
+        carregarHorarios();
+        carregarStats();
+        carregarRelatorioGeral();
+      } else {
+        showToast(res.motivo || 'Erro ao excluir ação.', true);
+      }
+    }
+
+    const NOMES_DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+    function somarDiasStr(dataStr, n) {
+      const [y, m, d] = dataStr.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+    }
+
+    function rotuloDia(dataStr) {
+      if (dataStr === hojeServidor) return 'Hoje';
+      if (dataStr === somarDiasStr(hojeServidor, 1)) return 'Amanhã';
+      if (dataStr === somarDiasStr(hojeServidor, -1)) return 'Ontem';
+      const [y, m, d] = dataStr.split('-').map(Number);
+      const ds = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+      return NOMES_DIAS_CURTOS[ds] + ' ' + String(d).padStart(2, '0') + '/' + String(m).padStart(2, '0');
+    }
+
+    function horariosFixosTexto(acaoId) {
+      const lista = gradeCache.filter(g => g.acao_id === acaoId && g.ativo).map(g => g.hora_inicio).sort();
+      return lista.length ? lista.join(' · ') : '<span style="color: var(--text-muted); font-weight: 400;">nenhum</span>';
+    }
+
+    function renderizarGrade() {
+      const box = document.getElementById('grade-lista');
+      if (!box) return;
+      const janela = gradeDiasAbertos === 0 ? 'hoje' : gradeDiasAbertos === 1 ? 'hoje e amanhã' : 'hoje e os próximos ' + gradeDiasAbertos + ' dias';
+      document.getElementById('grade-janela-txt').textContent = janela;
+
+      const acoes = Object.values(acoesCache);
+      if (!acoes.length) {
+        box.innerHTML = '<div style="color: var(--text-muted); font-size: 13px;">Cadastre uma ação na aba <b>Ações Cadastradas</b> para montar a grade.</div>';
+        return;
+      }
+
+      box.innerHTML = acoes.map(a => {
+        const itens = gradeCache.filter(g => g.acao_id === a.id);
+        const chips = itens.map(g => `
+          <span class="chip-hora ${g.ativo ? '' : 'pausado'}" title="${escapeHtml(g.dias_descricao)}${g.observacoes ? ' • ' + escapeHtml(g.observacoes) : ''}">
+            🕒 <b>${g.hora_inicio}</b> <small>${g.duracao}min${g.dias_descricao !== 'Todos os dias' ? ' • ' + escapeHtml(g.dias_descricao) : ''}${g.ativo ? '' : ' • pausado'}</small>
+            <button class="chip-btn" onclick="abrirModalGrade(${g.id})" title="Editar">✏️</button>
+            <button class="chip-btn" onclick="removerGrade(${g.id})" title="Remover">✖</button>
+          </span>`).join('');
+        const porte = a.porte === 'GRANDE' ? '🔴 Grande' : a.porte === 'PEQUENO' ? '🟢 Pequeno' : '🟡 Médio';
+        const status = a.status === 'ATIVA' ? '' : ' • <span style="color: var(--danger);">suspensa (sem vagas)</span>';
+        return `
+          <div class="grade-linha">
+            <div class="grade-acao">${escapeHtml(a.nome)}<small>${porte}${status}</small></div>
+            <div class="grade-chips">
+              ${chips || '<span style="color: var(--text-muted); font-size: 12.5px;">Sem horário fixo</span>'}
+              <button class="chip-add" onclick="abrirModalGrade(null, ${a.id})">＋ horário</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function carregarGrade() {
+      // carregarAcoes() busca ações + grade juntos e redesenha cartões e grade
+      await carregarAcoes();
+    }
+
+    function abrirModalGrade(gradeId = null, acaoId = null) {
+      const form = document.getElementById('form-grade');
+      form.reset();
+      gradeEditandoId = gradeId;
+      const sel = document.getElementById('grade-acao-id');
+      const checks = document.querySelectorAll('#grade-dias input');
+      checks.forEach(c => { c.checked = true; });
+      document.getElementById('grade-ativo-wrap').style.display = gradeId ? 'block' : 'none';
+
+      if (gradeId) {
+        const g = gradeCache.find(x => x.id === gradeId);
+        if (!g) return;
+        document.getElementById('modal-grade-titulo').textContent = '✏️ Editar Horário Fixo — ' + g.acao_nome;
+        document.getElementById('btn-salvar-grade').textContent = 'Salvar Alterações';
+        sel.value = String(g.acao_id);
+        sel.disabled = true;
+        document.getElementById('grade-hora').value = g.hora_inicio;
+        document.getElementById('grade-duracao').value = g.duracao;
+        document.getElementById('grade-obs').value = g.observacoes || '';
+        document.getElementById('grade-ativo').checked = !!g.ativo;
+        const dias = String(g.dias_semana).split(',');
+        checks.forEach(c => { c.checked = dias.includes(c.value); });
+      } else {
+        document.getElementById('modal-grade-titulo').textContent = '🔁 Adicionar Horário Fixo';
+        document.getElementById('btn-salvar-grade').textContent = 'Salvar Horário Fixo';
+        sel.disabled = false;
+        if (acaoId) sel.value = String(acaoId);
+      }
+      abrirModal('modal-grade');
+    }
+
+    document.getElementById('form-grade').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const dias = Array.from(document.querySelectorAll('#grade-dias input:checked')).map(c => Number(c.value));
+      if (!dias.length) { showToast('Selecione pelo menos um dia da semana.', true); return; }
+      const payload = {
+        hora_inicio: document.getElementById('grade-hora').value,
+        duracao: Number(document.getElementById('grade-duracao').value),
+        dias_semana: dias,
+        observacoes: document.getElementById('grade-obs').value.trim() || null
+      };
+      let url = '/api/grade', method = 'POST';
+      if (gradeEditandoId) {
+        url = '/api/grade/' + gradeEditandoId;
+        method = 'PUT';
+        payload.ativo = document.getElementById('grade-ativo').checked;
+      } else {
+        payload.acao_id = Number(document.getElementById('grade-acao-id').value);
+      }
+      const res = await apiFetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (res.sucesso) {
+        const abertas = res.sincronizacao ? res.sincronizacao.criados : 0;
+        showToast(gradeEditandoId ? 'Horário fixo atualizado!' : 'Horário fixo adicionado! ' + abertas + ' vaga(s) aberta(s).');
+        fecharModal('modal-grade');
+        await carregarGrade();
+        carregarHorarios();
+        carregarStats();
+      } else {
+        showToast(res.motivo || 'Erro ao salvar horário fixo', true);
+      }
+    });
+
+    async function removerGrade(id) {
+      const g = gradeCache.find(x => x.id === id);
+      if (!g) return;
+      if (!safeConfirm(`Remover o horário fixo das ${g.hora_inicio} da ação "${g.acao_nome}"?\n\nAs vagas futuras livres desse horário serão apagadas. Reservas já feitas são mantidas.`)) return;
+      const res = await apiFetch('/api/grade/' + id, { method: 'DELETE' });
+      if (res.sucesso) {
+        showToast('Horário fixo removido (' + (res.vagasRemovidas || 0) + ' vaga(s) livre(s) apagada(s)).');
+        await carregarGrade();
+        carregarHorarios();
+        carregarStats();
+      } else {
+        showToast(res.motivo || 'Erro ao remover', true);
+      }
+    }
+
+    async function sincronizarGrade() {
+      const res = await apiFetch('/api/grade/sincronizar', { method: 'POST' });
+      if (res.sucesso) {
+        showToast(`Grade sincronizada: ${res.criados} aberta(s), ${res.removidos} removida(s).`);
+        carregarHorarios();
+        carregarStats();
+      } else {
+        showToast(res.motivo || 'Erro ao sincronizar', true);
+      }
+    }
+
+    function selecionarDia(dataStr) {
+      diaSelecionado = dataStr;
+      carregarHorarios();
+    }
+
+    async function carregarHorarios() {
+      try {
+        const resumo = await apiFetch('/api/horarios/dias');
+        hojeServidor = resumo.hoje;
+        if (!diaSelecionado) diaSelecionado = hojeServidor;
+
+        // Navegação: ontem, hoje, próximos dias da janela + dias que tenham vagas
+        const mapa = {};
+        (resumo.dias || []).forEach(d => { mapa[d.data] = d; });
+        const datas = new Set([somarDiasStr(hojeServidor, -1), hojeServidor]);
+        for (let i = 1; i <= Math.max(1, gradeDiasAbertos); i++) datas.add(somarDiasStr(hojeServidor, i));
+        Object.keys(mapa).filter(d => d >= hojeServidor).forEach(d => datas.add(d));
+        datas.add(diaSelecionado);
+
+        document.getElementById('dias-nav').innerHTML = Array.from(datas).sort().map(d => {
+          const info = mapa[d];
+          const txt = info ? `${info.livres} livre(s) • ${info.ocupados} ocup.` : 'sem vagas';
+          const classes = ['dia-btn', d === diaSelecionado ? 'ativo' : '', d < hojeServidor ? 'passado' : ''].join(' ');
+          return `<button class="${classes}" onclick="selecionarDia('${d}')"><b>${rotuloDia(d)}</b><small>${txt}</small></button>`;
+        }).join('');
+        document.getElementById('filtro-dia-data').value = diaSelecionado;
+
+        const params = new URLSearchParams({ data: diaSelecionado });
+        const acaoF = document.getElementById('filtro-dia-acao').value;
+        const statusF = document.getElementById('filtro-dia-status').value;
+        if (acaoF) params.set('acao_id', acaoF);
+        if (statusF) params.set('status', statusF);
+        const horarios = await apiFetch('/api/horarios?' + params.toString());
+
+        const tbody = document.getElementById('t-horarios');
+        tbody.innerHTML = '';
+        if (horarios.length === 0) {
+          const dica = diaSelecionado < hojeServidor
+            ? 'Vagas vencidas sem uso são apagadas automaticamente; apenas as que tiveram solicitações ficam no histórico.'
+            : 'Nenhuma vaga neste dia. Adicione horários fixos na Grade Diária acima.';
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 22px;">${dica}</td></tr>`;
+          return;
+        }
+
+        const ehHoje = diaSelecionado === hojeServidor;
+        horarios.forEach(h => {
+          let badgeClass = 'badge-neutral', rotulo = h.status;
+          if (h.status === 'DISPONIVEL') { badgeClass = 'badge-success'; rotulo = 'Disponível'; }
+          if (h.status === 'RESERVADO') { badgeClass = 'badge-warning'; rotulo = 'Em análise'; }
+          if (h.status === 'AGENDADO') { badgeClass = 'badge-info'; rotulo = 'Agendado'; }
+          if (h.status === 'SUSPENSO') { rotulo = 'Suspenso'; }
+          const encerrado = diaSelecionado < hojeServidor || (ehHoje && h.hora_inicio <= resumo.agora);
+          const origem = h.grade_id ? '<span title="Gerado pela grade diária">🔁 Grade</span>' : '<span title="Criado manualmente para este dia">✋ Extra</span>';
+          const tr = document.createElement('tr');
+          if (encerrado) tr.style.opacity = '0.55';
+          tr.innerHTML = `
+            <td><b style="font-size: 15px;">${h.hora_inicio}</b>${encerrado ? ' <small style="color: var(--text-muted);">(encerrado)</small>' : ''}</td>
+            <td><b>${escapeHtml(h.acao_nome)}</b></td>
+            <td>${h.duracao} min</td>
+            <td><span class="badge ${badgeClass}">${rotulo}</span></td>
+            <td><small>${h.jogador_tag ? escapeHtml(h.jogador_tag) : '-'}</small></td>
+            <td><small>${origem}</small></td>
+            <td>
+              ${h.status === 'DISPONIVEL' && !encerrado ? `<button class="btn btn-sm btn-danger" onclick="removerHorario(${h.id})" title="${h.grade_id ? 'Fecha só esta vaga de hoje; a grade continua valendo nos outros dias' : 'Excluir vaga'}">Fechar vaga</button>` : ''}
+              ${h.status !== 'DISPONIVEL' && !encerrado ? `<button class="btn btn-sm btn-secondary" onclick="liberarHorario(${h.id})">Liberar</button>` : ''}
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch {}
+    }
+
+    async function removerHorario(id) {
+      if (!safeConfirm('Fechar esta vaga? (Se ela veio da grade diária, só este dia é afetado.)')) return;
+      const res = await apiFetch('/api/horarios/' + id, { method: 'DELETE' });
+      if (res.sucesso) {
+        showToast('Horário removido com sucesso!');
+        carregarHorarios();
+        carregarStats();
+      } else {
+        showToast(res.motivo || 'Erro ao remover', true);
+      }
+    }
+
+    async function liberarHorario(id) {
+      const motivo = safePrompt('Informe a justificativa para liberar este horário manualmente:', 'Liberado manualmente pelo painel');
+      if (!motivo) return;
+      const res = await apiFetch('/api/horarios/' + id + '/liberar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ motivo })
+      });
+      if (res.sucesso) {
+        showToast('Horário liberado com sucesso!');
+        carregarHorarios();
+        carregarStats();
+      }
+    }
+
+    async function carregarSolicitacoes() {
+      try {
+        const sols = await apiFetch('/api/solicitacoes');
+        const tbody = document.getElementById('t-solicitacoes');
+        const tUltimos = document.getElementById('t-ultimos-agendamentos');
+        tbody.innerHTML = '';
+        tUltimos.innerHTML = '';
+
+        if (sols.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">Nenhuma solicitação registrada.</td></tr>';
+          tUltimos.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Nenhum agendamento recente.</td></tr>';
+          return;
+        }
+
+        sols.forEach(s => {
+          let badgeClass = 'badge-neutral';
+          if (s.status === 'APROVADA') badgeClass = 'badge-info';
+          if (s.status === 'PENDENTE') badgeClass = 'badge-warning';
+          if (s.status === 'REJEITADA') badgeClass = 'badge-danger';
+          if (s.status === 'CANCELADA') badgeClass = 'badge-neutral';
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>#${s.id}</td>
+            <td><b>${s.acao_nome}</b></td>
+            <td>${s.jogador_tag} (${s.jogador_id})</td>
+            <td>${s.horario_data}</td>
+            <td>${s.horario_hora_inicio}</td>
+            <td><span class="badge ${badgeClass}">${s.status}</span></td>
+            <td>
+              ${s.status === 'PENDENTE' ? `
+                <button class="btn btn-sm btn-success" onclick="decidirSolicitacao(${s.id}, true)">Aprovar</button>
+                <button class="btn btn-sm btn-danger" onclick="abrirModalRejeicao(${s.id})">Rejeitar</button>
+              ` : ''}
+              ${s.status === 'APROVADA' ? `
+                <button class="btn btn-sm btn-secondary" onclick="cancelarAgendamentoAdmin(${s.id})">Cancelar</button>
+              ` : ''}
+            </td>
+          `;
+          tbody.appendChild(tr);
+
+          // Tabela de dashboard
+          const trDash = document.createElement('tr');
+          trDash.innerHTML = `
+            <td>#${s.id}</td>
+            <td><b>${s.acao_nome}</b></td>
+            <td>${s.horario_data} às ${s.horario_hora_inicio}</td>
+            <td>${s.jogador_tag}</td>
+            <td><span class="badge ${badgeClass}">${s.status}</span></td>
+            <td>${s.policial_tag || '-'}</td>
+          `;
+          tUltimos.appendChild(trDash);
+        });
+      } catch {}
+    }
+
+    async function decidirSolicitacao(id, aprovada, motivo = '') {
+      const res = await apiFetch('/api/solicitacoes/' + id + '/decisao', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aprovada, motivo })
+      });
+      if (res.sucesso) {
+        showToast(aprovada ? 'Solicitação aprovada com sucesso!' : 'Solicitação rejeitada.');
+        carregarSolicitacoes();
+        carregarHorarios();
+        carregarStats();
+        carregarRelatorioGeral();
+      } else {
+        showToast(res.motivo || 'Erro ao processar', true);
+      }
+    }
+
+    function abrirModalRejeicao(id) {
+      document.getElementById('rejeitar-sol-id').value = id;
+      document.getElementById('rejeitar-motivo').value = '';
+      abrirModal('modal-rejeitar');
+    }
+
+    document.getElementById('form-rejeitar-sol').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('rejeitar-sol-id').value;
+      const motivo = document.getElementById('rejeitar-motivo').value;
+      await decidirSolicitacao(id, false, motivo);
+      fecharModal('modal-rejeitar');
+    });
+
+    async function cancelarAgendamentoAdmin(id) {
+      const motivo = safePrompt('Informe o motivo do cancelamento deste agendamento:', 'Cancelado pela administração');
+      if (!motivo) return;
+      const res = await apiFetch('/api/solicitacoes/' + id + '/cancelar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ motivo })
+      });
+      if (res.sucesso) {
+        showToast('Agendamento cancelado pela administração.');
+        carregarSolicitacoes();
+        carregarHorarios();
+        carregarStats();
+        carregarRelatorioGeral();
+      }
+    }
+
+    async function carregarConfig() {
+      try {
+        const cfg = await apiFetch('/api/config');
+        document.getElementById('cfg-policia-role').value = cfg.cargo_policia_id || '';
+        document.getElementById('cfg-admin-role').value = cfg.cargo_admin_id || '';
+        document.getElementById('cfg-ch-painel').value = cfg.canal_painel_publico_id || '';
+        document.getElementById('cfg-ch-policia').value = cfg.canal_solicitacoes_policia_id || '';
+        document.getElementById('cfg-ch-decisoes').value = cfg.canal_notificacoes_decisoes_id || '';
+        document.getElementById('cfg-ch-horarios').value = cfg.canal_horarios_livres_id || '';
+        document.getElementById('cfg-ch-logs').value = cfg.canal_logs_id || '';
+        document.getElementById('cfg-ch-negadas').value = cfg.canal_acoes_negadas_id || '';
+        document.getElementById('cfg-ch-painel-avisos').value = cfg.canal_painel_avisos_id || '';
+        document.getElementById('cfg-ch-avisos').value = cfg.canal_avisos_policia_id || '';
+        document.getElementById('cfg-timezone').value = cfg.timezone || 'America/Belem';
+        document.getElementById('cfg-antecedencia-pequeno').value = cfg.antecedencia_pequeno_minutos ?? 30;
+        document.getElementById('cfg-antecedencia-medio').value = cfg.antecedencia_medio_minutos ?? 60;
+        document.getElementById('cfg-antecedencia-grande').value = cfg.antecedencia_grande_minutos ?? 60;
+        document.getElementById('cfg-max-dias').value = cfg.max_dias_agendamento ?? 7;
+        document.getElementById('cfg-intervalo').value = cfg.intervalo_min_acoes_minutos ?? 15;
+        document.getElementById('cfg-grade-dias').value = cfg.grade_dias_antecedencia ?? 1;
+        document.getElementById('cfg-efemeras-seg').value = cfg.tempo_mensagens_efemeras_seg ?? 60;
+        document.getElementById('cfg-somente-hoje').checked = Number(cfg.agendamento_somente_hoje ?? 1) === 1;
+        document.getElementById('cfg-max-grande').value = cfg.max_acoes_grande_dia ?? 1;
+        document.getElementById('cfg-max-medio').value = cfg.max_acoes_medio_dia ?? 2;
+        document.getElementById('cfg-max-total').value = cfg.max_acoes_total_dia ?? 3;
+      } catch {}
+    }
+
+    document.getElementById('form-config').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        cargo_policia_id: document.getElementById('cfg-policia-role').value.trim() || null,
+        cargo_admin_id: document.getElementById('cfg-admin-role').value.trim() || null,
+        canal_painel_publico_id: document.getElementById('cfg-ch-painel').value.trim() || null,
+        canal_solicitacoes_policia_id: document.getElementById('cfg-ch-policia').value.trim() || null,
+        canal_notificacoes_decisoes_id: document.getElementById('cfg-ch-decisoes').value.trim() || null,
+        canal_horarios_livres_id: document.getElementById('cfg-ch-horarios').value.trim() || null,
+        canal_logs_id: document.getElementById('cfg-ch-logs').value.trim() || null,
+        canal_acoes_negadas_id: document.getElementById('cfg-ch-negadas').value.trim() || null,
+        canal_painel_avisos_id: document.getElementById('cfg-ch-painel-avisos').value.trim() || null,
+        canal_avisos_policia_id: document.getElementById('cfg-ch-avisos').value.trim() || null,
+        timezone: document.getElementById('cfg-timezone').value.trim(),
+        antecedencia_pequeno_minutos: Math.max(0, Math.min(1440, Number(document.getElementById('cfg-antecedencia-pequeno').value) || 0)),
+        antecedencia_medio_minutos: Math.max(0, Math.min(1440, Number(document.getElementById('cfg-antecedencia-medio').value) || 0)),
+        antecedencia_grande_minutos: Math.max(0, Math.min(1440, Number(document.getElementById('cfg-antecedencia-grande').value) || 0)),
+        max_dias_agendamento: Number(document.getElementById('cfg-max-dias').value),
+        intervalo_min_acoes_minutos: Number(document.getElementById('cfg-intervalo').value),
+        max_acoes_grande_dia: Number(document.getElementById('cfg-max-grande').value),
+        max_acoes_medio_dia: Number(document.getElementById('cfg-max-medio').value),
+        max_acoes_total_dia: Number(document.getElementById('cfg-max-total').value),
+        grade_dias_antecedencia: Math.max(0, Math.min(14, Number(document.getElementById('cfg-grade-dias').value) || 0)),
+        tempo_mensagens_efemeras_seg: Math.max(0, Math.min(840, Number(document.getElementById('cfg-efemeras-seg').value) || 0)),
+        agendamento_somente_hoje: document.getElementById('cfg-somente-hoje').checked ? 1 : 0
+      };
+
+      const res = await apiFetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.sucesso) {
+        showToast('Configurações atualizadas com sucesso!');
+        carregarGrade();
+        carregarHorarios();
+        carregarStats();
+      }
+    });
+
+    async function carregarBackups() {
+      try {
+        const backups = await apiFetch('/api/backups');
+        const tbody = document.getElementById('t-backups');
+        tbody.innerHTML = '';
+        if (backups.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">Nenhum arquivo de backup gerado ainda.</td></tr>';
+          return;
+        }
+
+        backups.forEach(b => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><code>${b.nome}</code></td>
+            <td>${b.tamanhoFormatado}</td>
+            <td>${new Date(b.criadoEm).toLocaleString('pt-BR')}</td>
+            <td>
+              <a href="/api/backup/download/${encodeURIComponent(b.nome)}?token=${encodeURIComponent(tokenAuth)}" class="btn btn-sm btn-secondary" target="_blank">Baixar .sqlite</a>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch {}
+    }
+
+    async function criarBackupManual() {
+      const res = await apiFetch('/api/backup/criar', { method: 'POST' });
+      if (res.sucesso) {
+        showToast('Backup criado com sucesso via VACUUM INTO!');
+        carregarBackups();
+      } else {
+        showToast('Erro ao criar backup: ' + res.erro, true);
+      }
+    }
+
+    async function carregarAuditoria() {
+      try {
+        const logs = await apiFetch('/api/auditoria');
+        const tbody = document.getElementById('t-auditoria');
+        tbody.innerHTML = '';
+        if (logs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Nenhum log de auditoria.</td></tr>';
+          return;
+        }
+
+        logs.slice(0, 15).forEach(l => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><small>${new Date(l.data_hora).toLocaleString('pt-BR')}</small></td>
+            <td><b>${l.operacao}</b></td>
+            <td>${l.usuario_tag}</td>
+            <td><code>${l.entidade} #${l.entidade_id}</code></td>
+            <td>${l.justificativa || '-'}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch {}
+    }
+
+    function configurarModalAcao(modo, acao) {
+      modoModalAcao = { modo: modo, id: acao ? acao.id : null };
+      const form = document.getElementById('form-nova-acao');
+      form.reset();
+
+      const titulo = document.getElementById('modal-acao-titulo');
+      const botao = document.getElementById('btn-salvar-acao');
+      const aviso = document.getElementById('acao-aviso-modo');
+      const opcoesClone = document.getElementById('acao-opcoes-clone');
+
+      opcoesClone.style.display = modo === 'clonar' ? 'block' : 'none';
+      aviso.style.display = modo === 'criar' ? 'none' : 'block';
+
+      if (modo === 'criar') {
+        titulo.textContent = '🏛️ Cadastrar Nova Ação de Roleplay';
+        botao.textContent = 'Salvar Nova Ação';
+        return;
+      }
+
+      let regras = {};
+      try { regras = JSON.parse(acao.regras || '{}'); } catch (e) {}
+
+      document.getElementById('acao-nome').value = modo === 'clonar' ? sugerirNomeCopia(acao.nome) : acao.nome;
+      document.getElementById('acao-categoria').value = acao.categoria || '';
+      document.getElementById('acao-porte').value = acao.porte || 'MEDIO';
+      document.getElementById('acao-descricao').value = acao.descricao || '';
+      document.getElementById('acao-min-crim').value = regras.min_criminosos ?? '';
+      document.getElementById('acao-max-crim').value = regras.max_criminosos ?? '';
+      document.getElementById('acao-min-pol').value = regras.min_policiais ?? '';
+      document.getElementById('acao-max-pol').value = regras.max_policiais ?? '';
+      document.getElementById('acao-proporcao').value = regras.proporcao || '';
+      document.getElementById('acao-armamento').value = regras.armamento_minimo || '';
+      document.getElementById('acao-negociacao').value = String(!!regras.negociacao_obrigatoria);
+      document.getElementById('acao-saida').value = String(!!regras.saida_liberada);
+      document.getElementById('acao-utilitarios').value = String(!!regras.veiculos_utilitarios);
+      document.getElementById('acao-imagem').value = acao.imagem_url || '';
+      document.getElementById('acao-proibidos').value = regras.locais_proibidos && regras.locais_proibidos !== 'Nenhum' ? regras.locais_proibidos : '';
+      document.getElementById('acao-restricoes').value = regras.restricoes_especificas || '';
+      document.getElementById('acao-regras-adic').value = regras.regras_adicionais || '';
+
+      if (modo === 'editar') {
+        titulo.textContent = '✏️ Editar Ação #' + acao.id;
+        botao.textContent = 'Salvar Alterações';
+        aviso.innerHTML = 'Editando <b>' + escapeHtml(acao.nome) + '</b>. Horários, reservas e o histórico desta ação serão mantidos; o painel público do Discord é atualizado automaticamente.';
+      } else {
+        titulo.textContent = '📄 Clonar Ação #' + acao.id;
+        botao.textContent = 'Criar Cópia';
+        aviso.innerHTML = 'Criando uma nova ação a partir de <b>' + escapeHtml(acao.nome) + '</b>. Ajuste o que quiser antes de salvar. Reservas, solicitações e histórico da original <b>não</b> são copiados.';
+      }
+    }
+
+    function sugerirNomeCopia(nome) {
+      const base = String(nome).replace(/\s*\(Cópia(?: \d+)?\)$/i, '').trim();
+      const existentes = new Set(Object.values(acoesCache).map(a => String(a.nome).toLowerCase()));
+      for (let i = 1; i < 1000; i++) {
+        const candidato = i === 1 ? base + ' (Cópia)' : base + ' (Cópia ' + i + ')';
+        if (!existentes.has(candidato.toLowerCase())) return candidato;
+      }
+      return base + ' (Cópia)';
+    }
+
+    function abrirModalNovaAcao() {
+      configurarModalAcao('criar', null);
+      abrirModal('modal-acao');
+    }
+
+    function abrirModalEditarAcao(id) {
+      const acao = acoesCache[id];
+      if (!acao) { showToast('Ação não encontrada. Atualize a página.', true); return; }
+      configurarModalAcao('editar', acao);
+      abrirModal('modal-acao');
+    }
+
+    function abrirModalClonarAcao(id) {
+      const acao = acoesCache[id];
+      if (!acao) { showToast('Ação não encontrada. Atualize a página.', true); return; }
+      configurarModalAcao('clonar', acao);
+      abrirModal('modal-acao');
+    }
+
+    document.getElementById('form-nova-acao').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        nome: document.getElementById('acao-nome').value.trim(),
+        categoria: document.getElementById('acao-categoria').value.trim(),
+        porte: document.getElementById('acao-porte').value,
+        descricao: document.getElementById('acao-descricao').value.trim(),
+        regras: {
+          min_criminosos: Number(document.getElementById('acao-min-crim').value),
+          max_criminosos: Number(document.getElementById('acao-max-crim').value),
+          min_policiais: Number(document.getElementById('acao-min-pol').value),
+          max_policiais: Number(document.getElementById('acao-max-pol').value),
+          proporcao: document.getElementById('acao-proporcao').value.trim(),
+          armamento_minimo: document.getElementById('acao-armamento').value.trim(),
+          negociacao_obrigatoria: document.getElementById('acao-negociacao').value === 'true',
+          saida_liberada: document.getElementById('acao-saida').value === 'true',
+          veiculos_utilitarios: document.getElementById('acao-utilitarios').value === 'true',
+          locais_proibidos: document.getElementById('acao-proibidos').value.trim() || 'Nenhum',
+          restricoes_especificas: document.getElementById('acao-restricoes').value.trim(),
+          regras_adicionais: document.getElementById('acao-regras-adic').value.trim() || ''
+        },
+        imagem_url: document.getElementById('acao-imagem').value.trim() || null
+      };
+
+      const modo = modoModalAcao.modo;
+      let url = '/api/acoes';
+      let method = 'POST';
+      if (modo === 'editar') {
+        url = '/api/acoes/' + modoModalAcao.id;
+        method = 'PUT';
+      } else if (modo === 'clonar') {
+        url = '/api/acoes/' + modoModalAcao.id + '/clonar';
+        payload.copiar_horarios = document.getElementById('clone-copiar-horarios').checked;
+        payload.ativar = document.getElementById('clone-ativar').checked;
+      }
+
+      const botao = document.getElementById('btn-salvar-acao');
+      const textoOriginal = botao.textContent;
+      botao.disabled = true;
+      botao.textContent = 'Salvando...';
+
+      try {
+        const res = await apiFetch(url, {
+          method: method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.sucesso) {
+          if (modo === 'editar') {
+            showToast('Ação "' + res.acao.nome + '" atualizada com sucesso!');
+          } else if (modo === 'clonar') {
+            const extra = payload.copiar_horarios ? ' — ' + (res.horariosCopiados || 0) + ' horário(s) copiado(s)' : '';
+            showToast('Cópia "' + res.acao.nome + '" criada como ' + res.acao.status + extra);
+          } else {
+            showToast('Nova ação cadastrada com sucesso!');
+          }
+          fecharModal('modal-acao');
+          carregarAcoes();
+          carregarHorarios();
+          carregarStats();
+          carregarRelatorioGeral();
+        } else {
+          showToast(res.motivo || 'Erro ao salvar ação', true);
+        }
+      } catch (err) {
+        showToast('Falha de comunicação com o servidor.', true);
+      } finally {
+        botao.disabled = false;
+        botao.textContent = textoOriginal;
+      }
+    });
+
+    function abrirModalNovoHorario() {
+      document.getElementById('form-novo-horario').reset();
+      const hoje = diaSelecionado || hojeServidor || new Date().toISOString().split('T')[0];
+      document.getElementById('horario-data').value = hoje;
+      document.getElementById('horario-data').min = hojeServidor || '';
+      abrirModal('modal-horario');
+    }
+
+    document.getElementById('form-novo-horario').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        acao_id: Number(document.getElementById('horario-acao-id').value),
+        data: document.getElementById('horario-data').value,
+        hora_inicio: document.getElementById('horario-hora').value,
+        duracao: Number(document.getElementById('horario-duracao').value),
+        observacoes: document.getElementById('horario-obs').value.trim() || null
+      };
+
+      const res = await apiFetch('/api/horarios', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.sucesso) {
+        showToast('Horário extra cadastrado com sucesso!');
+        fecharModal('modal-horario');
+        diaSelecionado = payload.data;
+        carregarHorarios();
+        carregarStats();
+        carregarRelatorioGeral();
+      } else {
+        showToast(res.motivo || 'Erro ao cadastrar horário', true);
+      }
+    });
+
+    // Filtros da aba Vagas do Dia
+    document.getElementById('filtro-dia-data').addEventListener('change', (e) => {
+      if (e.target.value) selecionarDia(e.target.value);
+    });
+    document.getElementById('filtro-dia-acao').addEventListener('change', () => carregarHorarios());
+    document.getElementById('filtro-dia-status').addEventListener('change', () => carregarHorarios());
+
+    // Inicia verificação
+    checkAuth();
+  </script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.PainelEmbedBuilder = void 0;
+const discord_js_1 = require("discord.js");
+const constants_1 = require("../../config/constants");
+const timeUtils_1 = require("../../utils/timeUtils");
+class PainelEmbedBuilder {
+    static getPorteEmoji(porte) {
+        switch (porte) {
+            case 'GRANDE':
+                return '🔴';
+            case 'PEQUENO':
+                return '🟢';
+            case 'MEDIO':
+            default:
+                return '🟡';
+        }
+    }
+    static getPorteLabel(porte) {
+        switch (porte) {
+            case 'GRANDE':
+                return 'Grande Porte';
+            case 'PEQUENO':
+                return 'Pequeno Porte';
+            case 'MEDIO':
+            default:
+                return 'Médio Porte';
+        }
+    }
+    static buildPainelPrincipal(acoes, horarios, config, grade = []) {
+        const grandeLimit = config?.max_acoes_grande_dia ?? 1;
+        const medioLimit = config?.max_acoes_medio_dia ?? 2;
+        const totalLimit = config?.max_acoes_total_dia ?? 3;
+        const somenteHoje = Number(config?.agendamento_somente_hoje ?? 1) === 1;
+        const embed = new discord_js_1.EmbedBuilder()
+            .setColor(constants_1.CORES.PADRAO)
+            .setTitle(`Painel de Ações — VANTUS`)
+            .setDescription(
+            `Consulte as regras de cada ação.\n\n` +
+            
+            `**Como Agendar:**\n` +
+            `1️⃣ Escolha a ação no menu.\n` +
+            `2️⃣ Selecione um horário 🟢 **DISPONÍVEL** e confirme o envio.\n` +
+            `3️⃣ A Polícia analisará e notificará você via DM e no canal de avisos.` +
+  
+            (somenteHoje ? `\n\n**As ações só podem ser marcadas para o dia de hoje.**` : '') +
+            `\n\n**Antecedência mínima:** 🟢 **${config?.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • 🟡 **${config?.antecedencia_medio_minutos ?? 60} min** (Médio) • 🔴 **${config?.antecedencia_grande_minutos ?? 60} min** (Grande)`)
+            .setTimestamp()
+            .setFooter({ text: 'Sistema de Ações  • VANTUS' });
+        
+            // Agrupamento por Porte
+        const acoesComDisponiveis = acoes.filter(a => horarios.some(h => h.acao_id === a.id && h.status === 'DISPONIVEL'));
+        const grandes = acoesComDisponiveis.filter(a => a.porte === 'GRANDE');
+        const medias = acoesComDisponiveis.filter(a => a.porte === 'MEDIO' || !a.porte);
+        const pequenas = acoesComDisponiveis.filter(a => a.porte === 'PEQUENO');
+        const listaPortes = [];
+        if (grandes.length > 0) {
+            listaPortes.push(`🔴 **Grande Porte (${grandes.length}):**\n` + grandes.map(a => `↳ **${a.nome}** (\`${a.categoria}\`)`).join('\n'));
+        }
+        if (medias.length > 0) {
+            listaPortes.push(`🟡 **Médio Porte (${medias.length}):**\n` + medias.map(a => `↳ **${a.nome}** (\`${a.categoria}\`)`).join('\n'));
+        }
+        if (pequenas.length > 0) {
+            listaPortes.push(`🟢 **Pequeno Porte (${pequenas.length}):**\n` + pequenas.map(a => `↳ **${a.nome}** (\`${a.categoria}\`)`).join('\n'));
+        }
+
+
+
+        const components = [];
+        // Dropdown para seleção direta da ação
+        if (acoesComDisponiveis.length > 0) {
+            const menuAcoes = new discord_js_1.StringSelectMenuBuilder()
+                .setCustomId('painel_selecionar_acao')
+                .setPlaceholder('👉 Selecione uma ação para ver regras e horários...')
+                .addOptions(acoesComDisponiveis.slice(0, 25).map(a => {
+                const pEmoji = PainelEmbedBuilder.getPorteEmoji(a.porte);
+                const pLabel = PainelEmbedBuilder.getPorteLabel(a.porte);
+                return new discord_js_1.StringSelectMenuOptionBuilder()
+                    .setLabel(`${a.nome} (${pLabel})`)
+                    .setDescription(`${a.categoria} • Ver detalhes e horários`)
+                    .setValue(String(a.id))
+                    .setEmoji(pEmoji);
+            }));
+            components.push(new discord_js_1.ActionRowBuilder().addComponents(menuAcoes));
+        }
+        // Linha 1 de Botões: Filtros por Porte e Horários Livres
+        const filtrosRow = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
+            .setCustomId('painel_filtro_GRANDE')
+            .setLabel('Grandes')
+            .setEmoji('🔴')
+            .setStyle(discord_js_1.ButtonStyle.Secondary), new discord_js_1.ButtonBuilder()
+            .setCustomId('painel_filtro_MEDIO')
+            .setLabel('Médias')
+            .setEmoji('🟡')
+            .setStyle(discord_js_1.ButtonStyle.Secondary), new discord_js_1.ButtonBuilder()
+            .setCustomId('painel_horarios_livres')
+            .setLabel('Vagas Livres')
+            .setEmoji('🕒')
+            .setStyle(discord_js_1.ButtonStyle.Primary));
+        components.push(filtrosRow);
+        // Linha 2 de Botões: Minhas Solicitações e Atualizar
+        const botoesRow = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
+            .setCustomId('painel_meus_pedidos')
+            .setLabel('Minhas Solicitações')
+            .setEmoji('📋')
+            .setStyle(discord_js_1.ButtonStyle.Secondary), new discord_js_1.ButtonBuilder()
+            .setCustomId('painel_atualizar')
+            .setLabel('Atualizar Painel')
+            .setEmoji('🔄')
+            .setStyle(discord_js_1.ButtonStyle.Success));
+        components.push(botoesRow);
+        return { embed, components };
+    }
+}
+exports.PainelEmbedBuilder = PainelEmbedBuilder;
+//# sourceMappingURL=painelEmbed.js.map

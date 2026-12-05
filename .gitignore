@@ -1,0 +1,22 @@
+# Dependências
+node_modules
+
+# Segredos — nunca versionar
+.env
+*.env.local
+
+# Dados de produção (banco SQLite e backups) — mantêm-se locais
+data/
+backups/
+uploads/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Artefatos de teste/build intermediários
+dist-test/
+squarecloud-upload.zip
+
+# Logs e temporários
+*.log
+.DS_Store

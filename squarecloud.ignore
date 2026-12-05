@@ -1,0 +1,18 @@
+# Arquivos ignorados pelo Square Cloud CLI e empacotamento
+.git
+.github
+.vscode
+node_modules
+tests
+dist-test
+*.test.ts
+*.test.js
+.env
+*.log
+# Dados de produção: nunca enviar para não sobrescrever o banco/backups em uso
+data
+backups
+uploads
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
