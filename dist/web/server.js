@@ -28,6 +28,7 @@ const backupService_1 = require("../services/backupService");
 const relatorioService_1 = require("../services/relatorioService");
 const gradeService_1 = require("../services/gradeService");
 const gradeRepository_1 = require("../database/repositories/gradeRepository");
+const connection_1 = require("../database/connection");
 const timeUtils_1 = require("../utils/timeUtils");
 const logger_1 = require("../utils/logger");
 let activeDiscordClient = null;
@@ -811,6 +812,72 @@ function createWebServer() {
         }
         catch (err) {
             res.status(500).json({ erro: err?.message });
+        }
+    });
+    // API: REINICIAR REGISTROS (zona de perigo)
+    // Apaga apenas os registros de uso (solicitações, ocorrências, avisos, fila de
+    // notificações e auditoria) e devolve à DISPONIBILIDADE os horários travados por
+    // esses registros. NÃO toca em ações, horários, grade fixa, organizações nem
+    // configurações. Cria um backup automático antes do apagão. Exige a senha do painel.
+    app.post('/api/reiniciar-registros', authMiddleware, async (req, res) => {
+        try {
+            const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+            if (!password || !senhaConfere(password)) {
+                res.status(403).json({ sucesso: false, motivo: 'Senha do painel incorreta. Operação cancelada — nada foi alterado.' });
+                return;
+            }
+            // 1. Backup de segurança antes de apagar qualquer coisa
+            const resBackup = await backupService_1.BackupService.criarBackup('REINICIO');
+            if (!resBackup?.sucesso) {
+                res.status(500).json({ sucesso: false, motivo: `Não foi possível criar o backup de segurança (${resBackup?.motivo || 'erro desconhecido'}). Nada foi apagado.` });
+                return;
+            }
+            const backupArquivo = resBackup.arquivo;
+            // 2. Apagão transacional dos registros de uso
+            const db = await (0, connection_1.getDatabase)();
+            const agora = new Date().toISOString();
+            const apagados = {};
+            await db.run('BEGIN IMMEDIATE;');
+            try {
+                // Horários travados por registros que estão sumindo voltam a DISPONÍVEL
+                const rLibera = await db.run(`UPDATE horarios SET status = 'DISPONIVEL', solicitacao_ativa_id = NULL, atualizado_em = ? WHERE status <> 'DISPONIVEL'`, [agora]);
+                apagados.horarios_liberados = rLibera.changes ?? 0;
+                for (const tabela of ['ocorrencias', 'solicitacoes', 'avisos_policia', 'fila_notificacoes', 'logs_auditoria']) {
+                    const rDel = await db.run(`DELETE FROM ${tabela}`);
+                    apagados[tabela] = rDel.changes ?? 0;
+                }
+                await db.run('COMMIT;');
+            }
+            catch (txErr) {
+                await db.run('ROLLBACK;');
+                throw txErr;
+            }
+            // 3. Registra o próprio reinício (a auditoria foi zerada, este é o novo primeiro registro)
+            await auditoriaRepository_1.AuditoriaRepository.registrar({
+                usuario_id: 'painel-web',
+                usuario_tag: 'Painel Web',
+                operacao: 'REINICIO_REGISTROS',
+                entidade: 'sistema',
+                entidade_id: '0',
+                estado_anterior: 'registros de teste',
+                estado_posterior: 'limpo para produção',
+                justificativa: `Reinício de registros via Painel Web. Backup de segurança: ${backupArquivo}. Apagados: ${Object.entries(apagados).map(([t, n]) => `${t}=${n}`).join(', ')}.`
+            });
+            // 4. Republica o painel público para refletir o estado limpo
+            if (activeDiscordClient && env_1.env.DISCORD_GUILD_ID) {
+                painelService_1.PainelService.publicarOuAtualizarPainel(activeDiscordClient, env_1.env.DISCORD_GUILD_ID).catch(() => null);
+            }
+            logger_1.logger.warn(`[PAINEL WEB] REINÍCIO DE REGISTROS executado. Backup: ${backupArquivo}. Apagados: ${JSON.stringify(apagados)}`);
+            res.json({
+                sucesso: true,
+                backup: backupArquivo,
+                apagados,
+                motivo: `Registros reiniciados. Backup de segurança criado: ${backupArquivo}.`
+            });
+        }
+        catch (err) {
+            logger_1.logger.error('[PAINEL WEB] Erro ao reiniciar registros:', err);
+            res.status(500).json({ sucesso: false, motivo: err?.message });
         }
     });
     // API: AVISOS PUBLICADOS PELA POLÍCIA

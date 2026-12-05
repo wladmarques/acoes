@@ -821,6 +821,21 @@
             <tbody id="t-auditoria"></tbody>
           </table>
         </div>
+
+        <div class="table-container" style="margin-top: 30px; border: 1px solid rgba(231, 76, 60, 0.35); background: rgba(231, 76, 60, 0.05);">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 6px 4px;">
+            <div>
+              <b style="color: var(--danger, #e74c3c); font-size: 15px;">⚠️ Zona de Perigo — Reiniciar Históricos e Registros</b>
+              <p style="font-size: 13px; color: var(--text-muted); margin: 6px 0 0; max-width: 640px;">
+                Apaga <b>todas as solicitações</b> (aceitas, recusadas e canceladas), ocorrências, avisos da polícia, fila de notificações e os logs de auditoria,
+                e devolve à <b>DISPONÍVEL</b> os horários que estavam travados por esses registros — deixando o Relatório Geral zerado.
+                <b>Ações cadastradas, horários, grade fixa, organizações e configurações SÃO MANTIDOS.</b>
+                Um backup automático é criado antes do apagão (fica na lista acima).
+              </p>
+            </div>
+            <button class="btn btn-danger" onclick="abrirModalReinicio()">🔄 Reiniciar Registros</button>
+          </div>
+        </div>
       </section>
 
     </div>
@@ -862,6 +877,33 @@
         <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px;">
           <button type="button" class="btn" onclick="fecharModal('modal-organizacao')">Cancelar</button>
           <button type="submit" class="btn btn-primary">💾 Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REINICIAR REGISTROS (zona de perigo) -->
+  <div id="modal-reinicio" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 style="color: var(--danger, #e74c3c);">⚠️ Reiniciar Históricos e Registros</h3>
+        <button class="modal-close" onclick="fecharModal('modal-reinicio')">&times;</button>
+      </div>
+      <form id="form-reinicio" onsubmit="executarReinicio(event)">
+        <div style="background: rgba(231, 76, 60, 0.08); border: 1px solid rgba(231, 76, 60, 0.3); border-radius: 8px; padding: 12px; font-size: 13px; margin-bottom: 14px;">
+          <b>Esta ação é permanente.</b> Serão apagadas:
+          solicitações (aceitas/recusadas/canceladas), ocorrências, avisos da polícia, fila de notificações e auditoria.
+          Horários travados voltam a <b>DISPONÍVEL</b>.<br>
+          <b>Não</b> são apagadas: ações cadastradas, horários, grade fixa, organizações e configurações.
+          Um backup automático será criado antes do apagão.
+        </div>
+        <div class="form-group">
+          <label>Senha do Painel Web (confirmação)</label>
+          <input type="password" id="reinicio-senha" class="form-control" placeholder="Digite a senha do painel" autocomplete="off" required>
+        </div>
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px;">
+          <button type="button" class="btn" onclick="fecharModal('modal-reinicio')">Cancelar</button>
+          <button type="submit" class="btn btn-danger" id="btn-reinicio">🔄 Reiniciar Registros</button>
         </div>
       </form>
     </div>
@@ -1401,6 +1443,43 @@
 
     function abrirModal(id) { document.getElementById(id).style.display = 'flex'; }
     function fecharModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    function abrirModalReinicio() {
+      document.getElementById('form-reinicio').reset();
+      const btn = document.getElementById('btn-reinicio');
+      btn.disabled = false;
+      btn.textContent = '🔄 Reiniciar Registros';
+      abrirModal('modal-reinicio');
+    }
+    async function executarReinicio(event) {
+      event.preventDefault();
+      const senha = document.getElementById('reinicio-senha').value;
+      if (!senha) { showToast('Informe a senha do painel para confirmar.', true); return; }
+      const btn = document.getElementById('btn-reinicio');
+      btn.disabled = true;
+      btn.textContent = '⏳ Reiniciando…';
+      try {
+        const res = await apiFetch('/api/reiniciar-registros', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: senha })
+        });
+        if (res && res.sucesso) {
+          const a = res.apagados || {};
+          showToast(res.motivo || 'Registros reiniciados.');
+          fecharModal('modal-reinicio');
+          setTimeout(() => location.reload(), 1200);
+        } else {
+          showToast((res && res.motivo) || 'Falha ao reiniciar registros.', true);
+          btn.disabled = false;
+          btn.textContent = '🔄 Reiniciar Registros';
+        }
+      } catch (err) {
+        showToast('Erro ao reiniciar registros: ' + (err.message || ''), true);
+        btn.disabled = false;
+        btn.textContent = '🔄 Reiniciar Registros';
+      }
+    }
 
     async function sincronizarPainelDiscord() {
       try {
