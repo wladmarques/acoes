@@ -32,6 +32,7 @@ class PainelEmbedBuilder {
         const medioLimit = config?.max_acoes_medio_dia ?? 2;
         const totalLimit = config?.max_acoes_total_dia ?? 3;
         const somenteHoje = Number(config?.agendamento_somente_hoje ?? 1) === 1;
+        const marcacaoAtiva = Number(config?.marcar_acoes_no_discord ?? 1) === 1;
         // Quadro de vagas abertas por porte. A contagem usa exatamente as mesmas
         // regras que o jogador vê ao clicar: apenas horários VIGENTES com status
         // DISPONIVEL (antecedência mínima por porte e "somente hoje" já filtrados).
@@ -63,6 +64,7 @@ class PainelEmbedBuilder {
   
             (somenteHoje ? `\n\n**As ações só podem ser marcadas para o dia de hoje.**` : '') +
             `\n\n**Antecedência mínima:** 🟢 **${config?.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • 🟡 **${config?.antecedencia_medio_minutos ?? 60} min** (Médio) • 🔴 **${config?.antecedencia_grande_minutos ?? 60} min** (Grande)` +
+            (marcacaoAtiva ? '' : '\n\n🚫 **AGENDAMENTOS PAUSADOS** — não é possível marcar ações no momento. O painel segue aberto para consulta.') +
             quadroVagas)
             .setTimestamp()
             .setFooter({ text: 'Sistema de Ações  • VANTUS' });

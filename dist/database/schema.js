@@ -148,6 +148,7 @@ async function initDatabaseSchema(db) {
       max_acoes_total_dia INTEGER NOT NULL DEFAULT 3,
       grade_dias_antecedencia INTEGER NOT NULL DEFAULT 1,
       agendamento_somente_hoje INTEGER NOT NULL DEFAULT 1,
+      marcar_acoes_no_discord INTEGER NOT NULL DEFAULT 1,
       tempo_mensagens_efemeras_seg INTEGER NOT NULL DEFAULT 60,
       canal_acoes_negadas_id TEXT DEFAULT '1562836740429971521',
       canal_painel_avisos_id TEXT DEFAULT '1562836740429971518',
@@ -229,6 +230,10 @@ async function initDatabaseSchema(db) {
         if (!colsConfig.includes('agendamento_somente_hoje')) {
             await db.exec("ALTER TABLE configuracoes ADD COLUMN agendamento_somente_hoje INTEGER NOT NULL DEFAULT 1;");
             logger_1.logger.info("[MIGRAÇÃO] Coluna 'agendamento_somente_hoje' adicionada à tabela configuracoes.");
+        }
+        if (!colsConfig.includes('marcar_acoes_no_discord')) {
+            await db.exec("ALTER TABLE configuracoes ADD COLUMN marcar_acoes_no_discord INTEGER NOT NULL DEFAULT 1;");
+            logger_1.logger.info("[MIGRAÇÃO] Coluna 'marcar_acoes_no_discord' adicionada à tabela configuracoes.");
         }
         if (!colsConfig.includes('antecedencia_pequeno_minutos')) {
             await db.exec("ALTER TABLE configuracoes ADD COLUMN antecedencia_pequeno_minutos INTEGER NOT NULL DEFAULT 30;");
