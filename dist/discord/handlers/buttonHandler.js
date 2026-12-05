@@ -179,7 +179,7 @@ class ButtonHandler {
                     .setCustomId(`quantidade_pessoas_${horarioId}`)
                     .setLabel(`Quantas pessoas? (${minCriminosos} a ${maxCriminosos})`)
                     .setPlaceholder(`${minCriminosos} - ${maxCriminosos}`)
-                    .setStyle(discord_js_1.TextInputStyle.Integer)
+                    .setStyle(discord_js_1.TextInputStyle.Short)
                     .setRequired(true)
                     .setMinLength(1)
                     .setMaxLength(3));
