@@ -312,17 +312,30 @@ class ButtonHandler {
             }
         }
         catch (err) {
-            logger_1.logger.error('[BUTTON_HANDLER] Erro ao processar clique em botão:', err);
-            if (!interaction.replied && !interaction.deferred) {
-                await interaction.reply({
-                    content: `${constants_1.EMOJIS.ERRO} Ocorreu um erro ao processar esta ação.`,
-                    flags: discord_js_1.MessageFlags.Ephemeral
-                });
+            if (err?.code === 10062 || /Unknown interaction/i.test(String(err?.message || ''))) {
+                // A interação expirou (a janela de resposta do Discord é de 3s).
+                // Muito comum em incidentes da API do Discord (HTTP 503): o clique
+                // já não pode mais ser respondido — não há ação possível além de
+                // registrar em log (sem escalonar para erro).
+                logger_1.logger.warn('[BUTTON_HANDLER] Interação expirada (Unknown interaction): o clique não pôde ser respondido a tempo. Se ocorrer em sequência, verifique incidentes na API do Discord (status.discord.com).');
+                return;
             }
-            else {
-                await interaction.editReply({
-                    content: `${constants_1.EMOJIS.ERRO} Ocorreu um erro ao processar esta ação.`
-                });
+            logger_1.logger.error('[BUTTON_HANDLER] Erro ao processar clique em botão:', err);
+            try {
+                if (!interaction.replied && !interaction.deferred) {
+                    await interaction.reply({
+                        content: `${constants_1.EMOJIS.ERRO} Ocorreu um erro ao processar esta ação.`,
+                        flags: discord_js_1.MessageFlags.Ephemeral
+                    });
+                }
+                else {
+                    await interaction.editReply({
+                        content: `${constants_1.EMOJIS.ERRO} Ocorreu um erro ao processar esta ação.`
+                    });
+                }
+            }
+            catch (erroFallback) {
+                logger_1.logger.warn('[BUTTON_HANDLER] Não foi possível notificar o jogador sobre o erro (a interação expirou ou a API do Discord está indisponível):', erroFallback?.message || erroFallback);
             }
         }
     }
