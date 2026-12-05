@@ -146,46 +146,44 @@ class ButtonHandler {
                 return;
             }
             // 4. JOGADOR: Confirmar Solicitação de Horário
+            // O botão ABRE O MODAL de quantidade de pessoas (o envio da solicitação
+            // acontece no modal — handler modal_quantidade_ no modalHandler).
             if (customId.startsWith('confirmar_agendamento_')) {
                 const horarioId = parseInt(customId.replace('confirmar_agendamento_', ''), 10);
-                // Se veio da tela de confirmação efêmera, o resultado substitui essa mesma mensagem
-                const noLugar = (0, ephemeralCleaner_1.ehMensagemEfemera)(interaction);
-                if (noLugar) {
-                    await interaction.deferUpdate();
-                }
-                else {
-                    await interaction.deferReply({ flags: discord_js_1.MessageFlags.Ephemeral });
-                }
-                // Identifica a organização do jogador pelo cargo do Discord (uma por jogador)
-                const orgJogador = await organizacoesRepository_1.OrganizacoesRepository.buscarPorRoleIds(member?.roles?.cache ? Array.from(member.roles.cache.keys()) : []);
-                const resultado = await agendamentoService_1.AgendamentoService.solicitarHorario(horarioId, user.id, await nomesService_1.NomesService.nomeDe(interaction), guild.id, orgJogador?.id ?? null);
-                if (!resultado.sucesso) {
-                    await interaction.editReply({
-                        content: `${constants_1.EMOJIS.AVISO} ${resultado.motivo}`,
-                        embeds: [],
-                        components: []
+                const horarioComAcao = await horariosRepository_1.HorariosRepository.buscarComAcao(horarioId);
+                if (!horarioComAcao) {
+                    await interaction.reply({
+                        content: `${constants_1.EMOJIS.ERRO} Horário não encontrado. Atualize o painel e tente novamente.`,
+                        flags: discord_js_1.MessageFlags.Ephemeral
                     });
                     return;
                 }
-                const sol = resultado.solicitacao;
-                await interaction.editReply({
-                    content: `${constants_1.EMOJIS.SUCESSO} Sua solicitação para a ação **${sol.acao_nome}** em **${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às ${sol.horario_hora_inicio}** foi enviada para análise da Polícia! Você receberá o resultado por DM e no canal de avisos.`,
-                    embeds: [],
-                    components: []
-                });
-                // Mensagem pública (não efêmera) do diálogo: desativa os botões
-                if (!noLugar)
-                    try {
-                        const rowDesativada = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
-                            .setCustomId('btn_concluido')
-                            .setLabel('Solicitação Enviada')
-                            .setStyle(discord_js_1.ButtonStyle.Success)
-                            .setDisabled(true));
-                        await interaction.message.edit({ components: [rowDesativada] });
-                    }
-                    catch { }
-                // Atualiza o painel público
-                await painelService_1.PainelService.publicarOuAtualizarPainel(interaction.client, guild.id);
+                if (horarioComAcao.status !== 'DISPONIVEL') {
+                    await interaction.reply({
+                        content: `${constants_1.EMOJIS.AVISO} Este horário não está mais disponível. Status atual: ${constants_1.STATUS_TEXTO[horarioComAcao.status] || horarioComAcao.status}. Atualize o painel.`,
+                        flags: discord_js_1.MessageFlags.Ephemeral
+                    });
+                    return;
+                }
+                const acaoConfirm = await acoesRepository_1.AcoesRepository.buscarPorId(horarioComAcao.acao_id);
+                let regrasAcao = {};
+                try { regrasAcao = JSON.parse(acaoConfirm?.regras || '{}'); } catch { }
+                const minCriminosos = regrasAcao.min_criminosos || 1;
+                const maxCriminosos = regrasAcao.max_criminosos || 10;
+                // Modal: o jogador informa quantas pessoas participarão da ação
+                // (faixa mínima/máxima exibida como dica — validação final no envio)
+                const modal = new discord_js_1.ModalBuilder()
+                    .setCustomId(`modal_quantidade_${horarioId}`)
+                    .setTitle(`Quantidade de Pessoas — ${acaoConfirm?.nome || 'Ação'}`.slice(0, 45));
+                modal.addComponents(new discord_js_1.TextInputBuilder()
+                    .setCustomId(`quantidade_pessoas_${horarioId}`)
+                    .setLabel(`Quantas pessoas? (${minCriminosos} a ${maxCriminosos})`)
+                    .setPlaceholder(`${minCriminosos} - ${maxCriminosos}`)
+                    .setStyle(discord_js_1.TextInputStyle.Integer)
+                    .setRequired(true)
+                    .setMinLength(1)
+                    .setMaxLength(3));
+                await interaction.showModal(modal);
                 return;
             }
             // 5. JOGADOR: Cancelar Diálogo de Seleção
@@ -211,7 +209,7 @@ class ButtonHandler {
                     .setColor(constants_1.CORES.PADRAO)
                     .setTitle(`📋 Suas Solicitações de Ação (${minhas.length})`)
                     .setDescription(minhas.slice(0, 10).map(s => {
-                    return `• **#${s.id} — ${s.acao_nome}** | 📅 ${timeUtils_1.TimeUtils.formatDatePtBr(s.horario_data)} às ${s.horario_hora_inicio}\n  Status: \`${s.status}\`${s.motivo_rejeicao ? ` (Rejeição: ${s.motivo_rejeicao})` : ''}`;
+                    return `• **#${s.id} — ${s.acao_nome}** | 👥 ${s.quantidade ?? '—'} | 📅 ${timeUtils_1.TimeUtils.formatDatePtBr(s.horario_data)} às ${s.horario_hora_inicio}\n  Status: \`${s.status}\`${s.motivo_rejeicao ? ` (Rejeição: ${s.motivo_rejeicao})` : ''}`;
                 }).join('\n\n'))
                     .setFooter({ text: 'Use /agendamento cancelar [id] para cancelar uma solicitação pendente.' });
                 await interaction.editReply({ embeds: [embed] });

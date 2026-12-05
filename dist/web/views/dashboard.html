@@ -600,6 +600,7 @@
                 <th>Solicitante</th>
                 <th>Data da Ação</th>
                 <th>Horário</th>
+                <th>👥 Pessoas</th>
                 <th>Status</th>
                 <th>Ações de Análise</th>
               </tr>
@@ -2002,7 +2003,7 @@
         tUltimos.innerHTML = '';
 
         if (sols.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">Nenhuma solicitação registrada.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">Nenhuma solicitação registrada.</td></tr>';
           tUltimos.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Nenhum agendamento recente.</td></tr>';
           return;
         }
@@ -2021,6 +2022,7 @@
             <td>${s.jogador_tag} (${s.jogador_id})</td>
             <td>${s.horario_data}</td>
             <td>${s.horario_hora_inicio}</td>
+            <td>${s.quantidade ?? '—'}</td>
             <td><span class="badge ${badgeClass}">${s.status}</span></td>
             <td>
               ${s.status === 'PENDENTE' ? `
