@@ -97,6 +97,13 @@ async function bootstrap() {
                     painelService_1.PainelService.publicarOuAtualizarPainel(readyClient, env_1.env.DISCORD_GUILD_ID).catch(() => null);
                 });
             }
+            // 8.1. Auto-atualização do painel: a cada 1 minuto o bot recalcula as
+            // vagas por porte e republica o painel apenas se algo mudou
+            // (vaga expirada pela antecedência, virada de data, mudança de status).
+            if (env_1.env.DISCORD_GUILD_ID) {
+                painelService_1.PainelService.iniciarAutoAtualizacao(readyClient, env_1.env.DISCORD_GUILD_ID, 60000);
+                logger_1.logger.info('[INIT] Auto-atualização do painel público ativa (a cada 1 min, republica só se mudar).');
+            }
             // 9. Inicia os serviços em segundo plano (Workers)
             notificacaoWorker_1.NotificacaoWorker.start(readyClient, 5000);
             backupService_1.BackupService.startAutoBackup(env_1.env.BACKUP_INTERVAL_HOURS);
