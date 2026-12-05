@@ -120,6 +120,13 @@
 
     /* ACTION CARDS */
     .acoes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+    .acoes-grupo-header {
+      grid-column: 1 / -1; display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; border-radius: 10px; background: var(--card-bg);
+      border: 1px solid var(--card-border); border-left-width: 4px;
+    }
+    .acoes-grupo-header h3 { margin: 0; font-size: 15px; }
+    .acoes-grupo-header .acoes-grupo-sub { font-size: 12px; color: var(--text-muted); }
     .acao-card {
       background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px;
       overflow: hidden; display: flex; flex-direction: column;
@@ -1776,42 +1783,34 @@
       window.open(url, '_blank');
     }
 
-    async function carregarAcoes() {
-      try {
-        const [acoes, gradeResp] = await Promise.all([apiFetch('/api/acoes'), apiFetch('/api/grade')]);
-        gradeCache = gradeResp.grade || [];
-        gradeDiasAbertos = gradeResp.dias_abertos ?? 1;
-        const grid = document.getElementById('grid-acoes');
-        grid.innerHTML = '';
-        acoesCache = {};
-        acoes.forEach(a => { acoesCache[a.id] = a; });
-
-        if (!acoes.length) {
-          grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 40px 20px; color: var(--text-muted);">Nenhuma ação cadastrada ainda. Clique em <b>➕ Cadastrar Nova Ação</b> para começar.</div>';
-        }
-
-        const selHorario = document.getElementById('horario-acao-id');
-        const selGrade = document.getElementById('grade-acao-id');
-        const selFiltro = document.getElementById('filtro-dia-acao');
-        const filtroAtual = selFiltro.value;
-        selHorario.innerHTML = '';
-        selGrade.innerHTML = '';
-        selFiltro.innerHTML = '<option value="">Todas as ações</option>';
-
-        acoes.forEach(a => {
-          let regras = {};
-          try { regras = JSON.parse(a.regras); } catch {}
-
-          const opt = '<option value="' + a.id + '">' + escapeHtml(a.nome) + ' (' + escapeHtml(a.categoria) + ')</option>';
-          selHorario.innerHTML += opt;
-          selGrade.innerHTML += opt;
-          selFiltro.innerHTML += '<option value="' + a.id + '">' + escapeHtml(a.nome) + '</option>';
-
-          const isAtiva = a.status === 'ATIVA';
-          const porteBadge = a.porte === 'GRANDE' ? '🔴 Grande Porte' : a.porte === 'PEQUENO' ? '🟢 Pequeno Porte' : '🟡 Médio Porte';
-          const card = document.createElement('div');
-          card.className = 'acao-card';
-          card.innerHTML = `
+    // ---- Grupos de ações por porte (aba Ações Cadastradas) ----
+    function obterPorteGrupo(a) {
+      return a.porte === 'PEQUENO' ? 'PEQUENO' : (a.porte === 'GRANDE' ? 'GRANDE' : 'MEDIO');
+    }
+    function definirGruposAcoes() {
+      return [
+        { chave: 'PEQUENO', titulo: 'Pequeno Porte', emoji: '🟢', cor: 'var(--success)' },
+        { chave: 'MEDIO', titulo: 'Médio Porte', emoji: '🟡', cor: 'var(--warning)' },
+        { chave: 'GRANDE', titulo: 'Grande Porte', emoji: '🔴', cor: 'var(--danger)' }
+      ];
+    }
+    function agruparAcoesPorPorte(acoes) {
+      return definirGruposAcoes()
+        .map(g => ({
+          grupo: g,
+          acoes: (acoes || []).filter(a => obterPorteGrupo(a) === g.chave)
+            .sort((x, y) => String(x.nome).localeCompare(String(y.nome), 'pt-BR'))
+        }))
+        .filter(x => x.acoes.length > 0);
+    }
+    function montarCardAcao(a) {
+      let regras = {};
+      try { regras = JSON.parse(a.regras); } catch {}
+      const isAtiva = a.status === 'ATIVA';
+      const porteBadge = a.porte === 'GRANDE' ? '🔴 Grande Porte' : a.porte === 'PEQUENO' ? '🟢 Pequeno Porte' : '🟡 Médio Porte';
+      const card = document.createElement('div');
+      card.className = 'acao-card';
+      card.innerHTML = `
             ${a.imagem_url
               ? `<img src="${escapeHtml(a.imagem_url)}" alt="${escapeHtml(a.nome)}" onerror="this.style.display='none'">`
               : `<div style="height: 90px; display: flex; align-items: center; justify-content: center; font-size: 34px; background: rgba(255,255,255,0.03);">🏛️</div>`}
@@ -1840,8 +1839,53 @@
               </button>
             </div>
           `;
-          grid.appendChild(card);
+      return card;
+    }
+
+    async function carregarAcoes() {
+      try {
+        const [acoes, gradeResp] = await Promise.all([apiFetch('/api/acoes'), apiFetch('/api/grade')]);
+        gradeCache = gradeResp.grade || [];
+        gradeDiasAbertos = gradeResp.dias_abertos ?? 1;
+        const grid = document.getElementById('grid-acoes');
+        grid.innerHTML = '';
+        acoesCache = {};
+        acoes.forEach(a => { acoesCache[a.id] = a; });
+
+        if (!acoes.length) {
+          grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 40px 20px; color: var(--text-muted);">Nenhuma ação cadastrada ainda. Clique em <b>➕ Cadastrar Nova Ação</b> para começar.</div>';
+        }
+
+        const selHorario = document.getElementById('horario-acao-id');
+        const selGrade = document.getElementById('grade-acao-id');
+        const selFiltro = document.getElementById('filtro-dia-acao');
+        const filtroAtual = selFiltro.value;
+        selHorario.innerHTML = '';
+        selGrade.innerHTML = '';
+        selFiltro.innerHTML = '<option value="">Todas as ações</option>';
+
+        acoes.forEach(a => {
+          const opt = '<option value="' + a.id + '">' + escapeHtml(a.nome) + ' (' + escapeHtml(a.categoria) + ')</option>';
+          selHorario.innerHTML += opt;
+          selGrade.innerHTML += opt;
+          selFiltro.innerHTML += '<option value="' + a.id + '">' + escapeHtml(a.nome) + '</option>';
         });
+
+        // Cartões organizados em grupos por porte (🟢 Pequeno → 🟡 Médio → 🔴 Grande),
+        // com as ações em ordem alfabética dentro de cada grupo.
+        for (const { grupo, acoes: acoesDoGrupo } of agruparAcoesPorPorte(acoes)) {
+          const header = document.createElement('div');
+          header.className = 'acoes-grupo-header';
+          header.style.borderLeftColor = grupo.cor;
+          const ativas = acoesDoGrupo.filter(x => x.status === 'ATIVA').length;
+          header.innerHTML =
+            '<span style="font-size: 20px; line-height: 1;">' + grupo.emoji + '</span>' +
+            '<div style="flex: 1;"><h3>' + grupo.titulo + '</h3>' +
+            '<span class="acoes-grupo-sub">' + ativas + ' de ' + acoesDoGrupo.length + ' ativa(s)</span></div>' +
+            '<span class="badge badge-neutral">' + acoesDoGrupo.length + (acoesDoGrupo.length === 1 ? ' ação' : ' ações') + '</span>';
+          grid.appendChild(header);
+          acoesDoGrupo.forEach(a => grid.appendChild(montarCardAcao(a)));
+        }
         selFiltro.value = filtroAtual;
         renderizarGrade();
       } catch {}
