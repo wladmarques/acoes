@@ -32,6 +32,24 @@ class PainelEmbedBuilder {
         const medioLimit = config?.max_acoes_medio_dia ?? 2;
         const totalLimit = config?.max_acoes_total_dia ?? 3;
         const somenteHoje = Number(config?.agendamento_somente_hoje ?? 1) === 1;
+        // Quadro de vagas abertas por porte. A contagem usa exatamente as mesmas
+        // regras que o jogador vê ao clicar: apenas horários VIGENTES com status
+        // DISPONIVEL (antecedência mínima por porte e "somente hoje" já filtrados).
+        const livresPorPorte = { PEQUENO: 0, MEDIO: 0, GRANDE: 0 };
+        for (const h of horarios) {
+            if (h.status !== 'DISPONIVEL')
+                continue;
+            const porte = h.acao_porte || 'MEDIO';
+            if (livresPorPorte[porte] !== undefined)
+                livresPorPorte[porte] += 1;
+        }
+        const linhaVaga = (porte) => {
+            const emoji = PainelEmbedBuilder.getPorteEmoji(porte);
+            const nome = porte === 'PEQUENO' ? 'Pequeno' : porte === 'MEDIO' ? 'Médio' : 'Grande';
+            const n = livresPorPorte[porte];
+            return `${emoji} ${nome}: ${n > 0 ? `✅ ${n} ${n === 1 ? 'vaga livre' : 'vagas livres'}` : '❌ sem vagas'}`;
+        };
+        const quadroVagas = `\n\n📊 **Vagas abertas no momento:**\n${linhaVaga('PEQUENO')}\n${linhaVaga('MEDIO')}\n${linhaVaga('GRANDE')}`;
         const embed = new discord_js_1.EmbedBuilder()
             .setColor(constants_1.CORES.PADRAO)
             .setTitle(`Painel de Ações — VANTUS`)
@@ -44,7 +62,8 @@ class PainelEmbedBuilder {
             `3️⃣ A Polícia analisará e notificará você via DM e no canal de avisos.` +
   
             (somenteHoje ? `\n\n**As ações só podem ser marcadas para o dia de hoje.**` : '') +
-            `\n\n**Antecedência mínima:** 🟢 **${config?.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • 🟡 **${config?.antecedencia_medio_minutos ?? 60} min** (Médio) • 🔴 **${config?.antecedencia_grande_minutos ?? 60} min** (Grande)`)
+            `\n\n**Antecedência mínima:** 🟢 **${config?.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • 🟡 **${config?.antecedencia_medio_minutos ?? 60} min** (Médio) • 🔴 **${config?.antecedencia_grande_minutos ?? 60} min** (Grande)` +
+            quadroVagas)
             .setTimestamp()
             .setFooter({ text: 'Sistema de Ações  • VANTUS' });
         
