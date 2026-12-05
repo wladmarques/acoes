@@ -111,8 +111,21 @@ async function initDatabaseSchema(db) {
       motivo_cancelamento TEXT,
       mensagem_policia_id TEXT,
       historico TEXT NOT NULL DEFAULT '[]',
+      organizacao_id INTEGER,
       FOREIGN KEY (horario_id) REFERENCES horarios(id) ON DELETE CASCADE,
       FOREIGN KEY (acao_id) REFERENCES acoes(id) ON DELETE CASCADE
+    );
+
+    -- Organizações da cidade (limites diários de ações por porte)
+    CREATE TABLE IF NOT EXISTS organizacoes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nome TEXT NOT NULL,
+      role_id TEXT NOT NULL,
+      limite_pequeno_dia INTEGER NOT NULL DEFAULT 0,
+      limite_medio_dia INTEGER NOT NULL DEFAULT 0,
+      limite_grande_dia INTEGER NOT NULL DEFAULT 0,
+      criado_em TEXT NOT NULL,
+      atualizado_em TEXT NOT NULL
     );
 
     -- Configurações por Servidor (Guild)
@@ -185,6 +198,8 @@ async function initDatabaseSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_solicitacoes_horario ON solicitacoes(horario_id);
     CREATE INDEX IF NOT EXISTS idx_fila_status_tentativa ON fila_notificacoes(status, proxima_tentativa);
     CREATE INDEX IF NOT EXISTS idx_auditoria_entidade ON logs_auditoria(entidade, entidade_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_organizacoes_nome ON organizacoes(lower(nome));
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_organizacoes_role ON organizacoes(role_id) WHERE role_id IS NOT NULL;
   `);
     // Migrações seguras incrementais em bancos de dados já existentes
     try {
@@ -248,6 +263,12 @@ async function initDatabaseSchema(db) {
             logger_1.logger.info("[MIGRAÇÃO] Coluna 'grade_id' adicionada à tabela horarios.");
         }
         await db.exec('CREATE INDEX IF NOT EXISTS idx_horarios_grade ON horarios(grade_id);');
+        const colsSolicitacoes = (await db.all('PRAGMA table_info(solicitacoes)')).map(c => c.name);
+        if (!colsSolicitacoes.includes('organizacao_id')) {
+            await db.exec('ALTER TABLE solicitacoes ADD COLUMN organizacao_id INTEGER;');
+            logger_1.logger.info("[MIGRAÇÃO] Coluna 'organizacao_id' adicionada à tabela solicitacoes.");
+        }
+        await db.exec('CREATE INDEX IF NOT EXISTS idx_solicitacoes_organizacao ON solicitacoes(organizacao_id);');
     }
     catch (migErr) {
         logger_1.logger.warn('[MIGRAÇÃO] Aviso ao verificar colunas incrementais:', migErr);

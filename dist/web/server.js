@@ -16,6 +16,7 @@ const acoesRepository_1 = require("../database/repositories/acoesRepository");
 const horariosRepository_1 = require("../database/repositories/horariosRepository");
 const solicitacoesRepository_1 = require("../database/repositories/solicitacoesRepository");
 const configRepository_1 = require("../database/repositories/configRepository");
+const organizacoesRepository_1 = require("../database/repositories/organizacoesRepository");
 const auditoriaRepository_1 = require("../database/repositories/auditoriaRepository");
 const agendamentoService_1 = require("../services/agendamentoService");
 const policiaService_1 = require("../services/policiaService");
@@ -663,6 +664,50 @@ function createWebServer() {
             await gradeService_1.GradeService.sincronizar(env_1.env.DISCORD_GUILD_ID).catch(() => null);
             atualizarPainelDiscord();
             res.json({ sucesso: true, config: cfg });
+        }
+        catch (err) {
+            res.status(500).json({ sucesso: false, motivo: err?.message });
+        }
+    });
+    // API: ORGANIZAÇÕES (limites diários de ações por porte)
+    app.get('/api/organizacoes', authMiddleware, async (req, res) => {
+        try {
+            res.json(await organizacoesRepository_1.OrganizacoesRepository.listar());
+        }
+        catch (err) {
+            res.status(500).json({ erro: err?.message });
+        }
+    });
+    app.post('/api/organizacoes', authMiddleware, async (req, res) => {
+        try {
+            const r = await organizacoesRepository_1.OrganizacoesRepository.criar(req.body || {});
+            if (!r.sucesso)
+                return res.status(400).json({ sucesso: false, motivo: r.motivo });
+            res.status(201).json(r);
+        }
+        catch (err) {
+            res.status(500).json({ sucesso: false, motivo: err?.message });
+        }
+    });
+    app.put('/api/organizacoes/:id', authMiddleware, async (req, res) => {
+        try {
+            const id = parseInt(String(req.params.id), 10);
+            const r = await organizacoesRepository_1.OrganizacoesRepository.atualizar(id, req.body || {});
+            if (!r.sucesso)
+                return res.status(r.motivo === 'Organização não encontrada.' ? 404 : 400).json({ sucesso: false, motivo: r.motivo });
+            res.json(r);
+        }
+        catch (err) {
+            res.status(500).json({ sucesso: false, motivo: err?.message });
+        }
+    });
+    app.delete('/api/organizacoes/:id', authMiddleware, async (req, res) => {
+        try {
+            const id = parseInt(String(req.params.id), 10);
+            const r = await organizacoesRepository_1.OrganizacoesRepository.excluir(id);
+            if (!r.sucesso)
+                return res.status(404).json({ sucesso: false, motivo: r.motivo });
+            res.json(r);
         }
         catch (err) {
             res.status(500).json({ sucesso: false, motivo: err?.message });
