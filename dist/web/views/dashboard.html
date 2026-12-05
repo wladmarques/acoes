@@ -465,6 +465,7 @@
                 <thead>
                   <tr>
                     <th>Jogador (nome no servidor)</th>
+                    <th>Organização</th>
                     <th>Total</th>
                     <th>Aceitas</th>
                     <th>Rejeitadas</th>
@@ -474,6 +475,25 @@
                 <tbody id="t-rel-jogadores"></tbody>
               </table>
             </div>
+          </div>
+        </div>
+
+        <!-- AÇÕES POR ORGANIZAÇÃO -->
+        <div style="background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 20px; margin-top: 20px;">
+          <h3 style="margin-bottom: 14px; display: flex; align-items: center; gap: 8px;">👥 Ações por Organização</h3>
+          <div class="table-container" style="margin-top: 0;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Organização</th>
+                  <th>Solicitadas</th>
+                  <th>Aceitas</th>
+                  <th>Recusadas</th>
+                  <th>Com observação</th>
+                </tr>
+              </thead>
+              <tbody id="t-rel-organizacoes"></tbody>
+            </table>
           </div>
         </div>
 
@@ -1653,18 +1673,39 @@
         const tbodyJog = document.getElementById('t-rel-jogadores');
         tbodyJog.innerHTML = '';
         if (data.porJogador.length === 0) {
-          tbodyJog.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Nenhum pedido de jogador.</td></tr>';
+          tbodyJog.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Nenhum pedido de jogador.</td></tr>';
         } else {
           data.porJogador.slice(0, 10).forEach(j => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
               <td><b>${escapeHtml(j.jogador_tag)}</b></td>
+              <td><small>${j.organizacao_nome ? escapeHtml(j.organizacao_nome) : '—'}</small></td>
               <td><b>${j.total}</b></td>
               <td style="color: var(--success);">${j.aprovadas}</td>
               <td style="color: var(--danger);">${j.rejeitadas}</td>
               <td style="color: var(--warning);">${j.ocorrencias || 0}</td>
             `;
             tbodyJog.appendChild(tr);
+          });
+        }
+
+        // Tabela Ações por Organização
+        const tbodyOrgs = document.getElementById('t-rel-organizacoes');
+        tbodyOrgs.innerHTML = '';
+        const orgsRel = data.porOrganizacao || [];
+        if (orgsRel.length === 0) {
+          tbodyOrgs.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Nenhuma organização com pedidos no período.</td></tr>';
+        } else {
+          orgsRel.forEach(o => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td><b>${escapeHtml(o.org_nome)}</b></td>
+              <td><b>${o.total}</b></td>
+              <td style="color: var(--success);">${o.aprovadas}</td>
+              <td style="color: var(--danger);">${o.rejeitadas}</td>
+              <td style="color: var(--warning);">${o.com_observacao}</td>
+            `;
+            tbodyOrgs.appendChild(tr);
           });
         }
 
