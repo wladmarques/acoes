@@ -670,6 +670,46 @@ function createWebServer() {
             res.status(500).json({ sucesso: false, motivo: err?.message });
         }
     });
+    // API: MARCAR AÇÕES NO DISCORD (chave mestra do painel web)
+    // Permite/bloqueia o jogador de marcar (agendar) ações pelo painel no Discord.
+    app.get('/api/painel/marcar-acoes', authMiddleware, async (req, res) => {
+        try {
+            const cfg = await configRepository_1.ConfigRepository.obterConfig(env_1.env.DISCORD_GUILD_ID);
+            res.json({ sucesso: true, ativo: Number(cfg.marcar_acoes_no_discord ?? 1) === 1 });
+        }
+        catch (err) {
+            res.status(500).json({ sucesso: false, motivo: err?.message });
+        }
+    });
+    app.post('/api/painel/marcar-acoes', authMiddleware, async (req, res) => {
+        try {
+            const cfgAntes = await configRepository_1.ConfigRepository.obterConfig(env_1.env.DISCORD_GUILD_ID);
+            const antes = Number(cfgAntes.marcar_acoes_no_discord ?? 1) === 1;
+            const ativoDesejado = req.body?.ativo === true || req.body?.ativo === 1 || req.body?.ativo === '1' || req.body?.ativo === 'true';
+            const cfg = await configRepository_1.ConfigRepository.atualizarConfig(env_1.env.DISCORD_GUILD_ID, { marcar_acoes_no_discord: ativoDesejado ? 1 : 0 });
+            const depois = Number(cfg.marcar_acoes_no_discord ?? 1) === 1;
+            if (antes !== depois) {
+                await auditoriaRepository_1.AuditoriaRepository.registrar({
+                    usuario_id: 'painel-web',
+                    usuario_tag: 'Painel Web',
+                    operacao: 'ALTERNAR_MARCAR_ACOES_DISCORD',
+                    entidade: 'configuracoes',
+                    entidade_id: '0',
+                    estado_anterior: antes ? 'ativa' : 'bloqueada',
+                    estado_posterior: depois ? 'ativa' : 'bloqueada',
+                    justificativa: `Marcação de ações no Discord ${depois ? 'ATIVADA' : 'BLOQUEADA'} via Painel Web (jogadores ${depois ? 'podem' : 'não podem'} agendar ações pelo painel).`
+                });
+                logger_1.logger.warn(`[PAINEL WEB] Marcação de ações no Discord ${depois ? 'ATIVADA' : 'BLOQUEADA'}.`);
+            }
+            // Reflete o estado no painel público na hora (aviso de pausa ou normal)
+            atualizarPainelDiscord();
+            res.json({ sucesso: true, ativo: depois });
+        }
+        catch (err) {
+            logger_1.logger.error('[PAINEL WEB] Erro ao alternar marcação de ações no Discord:', err);
+            res.status(500).json({ sucesso: false, motivo: err?.message });
+        }
+    });
     // API: ORGANIZAÇÕES (limites diários de ações por porte)
     app.get('/api/organizacoes', authMiddleware, async (req, res) => {
         try {

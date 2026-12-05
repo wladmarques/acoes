@@ -27,6 +27,7 @@ const CAMPOS_EDITAVEIS = [
     'max_acoes_total_dia',
     'grade_dias_antecedencia',
     'agendamento_somente_hoje',
+    'marcar_acoes_no_discord',
     'tempo_mensagens_efemeras_seg',
     'painel_publico_msg_id'
 ];
@@ -39,6 +40,8 @@ class ConfigRepository {
         };
         switch (campo) {
             case 'agendamento_somente_hoje':
+                return valor === true || valor === 1 || valor === '1' || valor === 'true' ? 1 : 0;
+            case 'marcar_acoes_no_discord':
                 return valor === true || valor === 1 || valor === '1' || valor === 'true' ? 1 : 0;
             case 'tempo_mensagens_efemeras_seg':
                 return inteiro(valor, 0, 840, 60);

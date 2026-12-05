@@ -260,6 +260,7 @@
       <h1 id="page-title">Visão Geral da Cidade</h1>
       <div style="display: flex; gap: 10px;">
         <button class="btn btn-primary" onclick="sincronizarPainelDiscord()">🔄 Sincronizar Painel no Discord</button>
+        <button id="btn-toggle-marcar-acoes" class="btn btn-secondary" onclick="alternarMarcacaoAcoes()" title="Permite ou bloqueia o jogador de marcar (agendar) ações pelo painel no Discord">📌 Marcar Ações no Discord: <b id="marcar-acoes-estado" style="opacity:.85">…</b></button>
       </div>
     </header>
 
@@ -1481,6 +1482,55 @@
       }
     }
 
+    async function atualizarEstadoMarcacaoAcoes() {
+      const btn = document.getElementById('btn-toggle-marcar-acoes');
+      try {
+        const res = await apiFetch('/api/painel/marcar-acoes');
+        aplicarEstadoMarcacaoAcoes(res.sucesso === true ? !!res.ativo : null);
+      } catch (e) {
+        aplicarEstadoMarcacaoAcoes(null);
+      }
+    }
+    function aplicarEstadoMarcacaoAcoes(ativo) {
+      const btn = document.getElementById('btn-toggle-marcar-acoes');
+      const label = document.getElementById('marcar-acoes-estado');
+      if (!btn || !label) return;
+      if (ativo === null) {
+        label.textContent = '—';
+        btn.disabled = true;
+        return;
+      }
+      btn.dataset.ativo = ativo ? '1' : '0';
+      btn.className = ativo ? 'btn btn-secondary' : 'btn btn-danger';
+      btn.disabled = false;
+      label.textContent = ativo ? '✅ Aberta' : '🚫 Bloqueada';
+    }
+    async function alternarMarcacaoAcoes() {
+      const btn = document.getElementById('btn-toggle-marcar-acoes');
+      if (!btn || btn.disabled) return;
+      const atual = btn.dataset.ativo === '1';
+      btn.disabled = true;
+      try {
+        const res = await apiFetch('/api/painel/marcar-acoes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ativo: !atual })
+        });
+        if (res.sucesso) {
+          aplicarEstadoMarcacaoAcoes(res.ativo);
+          showToast(res.ativo
+            ? 'Marcação de ações no Discord ATIVADA: os jogadores podem agendar ações pelo painel novamente.'
+            : 'Marcação de ações no Discord BLOQUEADA: os jogadores não conseguirão agendar ações pelo painel (o painel segue consultável).');
+        } else {
+          showToast(res.motivo || 'Erro ao alternar a marcação de ações no Discord', true);
+        }
+      } catch (e) {
+        showToast('Falha na comunicação com o servidor', true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     async function sincronizarPainelDiscord() {
       try {
         const res = await apiFetch('/api/painel/sincronizar', { method: 'POST' });
@@ -1513,7 +1563,8 @@
         carregarConfig(),
         carregarBackups(),
         carregarAuditoria(),
-        carregarRelatorioGeral()
+        carregarRelatorioGeral(),
+        atualizarEstadoMarcacaoAcoes()
       ]);
     }
 

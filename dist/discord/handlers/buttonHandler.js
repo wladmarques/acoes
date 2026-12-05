@@ -150,6 +150,15 @@ class ButtonHandler {
             // acontece no modal — handler modal_quantidade_ no modalHandler).
             if (customId.startsWith('confirmar_agendamento_')) {
                 const horarioId = parseInt(customId.replace('confirmar_agendamento_', ''), 10);
+                // Chave mestra (Painel Web): agendamentos pausados não abrem nem o modal
+                const cfgPausa = await configRepository_1.ConfigRepository.obterConfig(guild.id);
+                if (Number(cfgPausa.marcar_acoes_no_discord ?? 1) === 0) {
+                    await interaction.reply({
+                        content: `${constants_1.EMOJIS.AVISO} Agendamentos estão pausados no momento: não é possível marcar ações pelo painel. Tente novamente mais tarde.`,
+                        flags: discord_js_1.MessageFlags.Ephemeral
+                    });
+                    return;
+                }
                 const horarioComAcao = await horariosRepository_1.HorariosRepository.buscarComAcao(horarioId);
                 if (!horarioComAcao) {
                     await interaction.reply({

@@ -19,6 +19,12 @@ class AgendamentoService {
         return mutex_1.dbTransactionMutex.runExclusive(async () => {
             const db = await (0, connection_1.getDatabase)();
             const config = await configRepository_1.ConfigRepository.obterConfig(guildId);
+            // 0. Chave mestra (Painel Web): permite ou bloqueia o jogador de marcar
+            // (agendar) ações pelo painel no Discord. Com desligada, o painel continua
+            // consultável, mas nenhuma solicitação nova é criada.
+            if (Number(config.marcar_acoes_no_discord ?? 1) === 0) {
+                return { sucesso: false, motivo: 'Agendamentos estão pausados no momento: não é possível marcar ações pelo painel. Tente novamente mais tarde.' };
+            }
             // Inicia transação imediata (bloqueio atômico de escrita no SQLite)
             await db.run('BEGIN IMMEDIATE TRANSACTION;');
             try {
