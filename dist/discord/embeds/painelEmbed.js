@@ -102,22 +102,30 @@ class PainelEmbedBuilder {
                     .setValue(String(a.id))
                     .setEmoji(pEmoji);
             }));
+            // Com agendamentos bloqueados, o menu fica acinzentado (o aviso de
+            // pausa já aparece na descrição do embed)
+            if (!marcacaoAtiva)
+                menuAcoes.setDisabled(true);
             components.push(new discord_js_1.ActionRowBuilder().addComponents(menuAcoes));
         }
         // Linha 1 de Botões: Filtros por Porte e Horários Livres
+        // (desabilitados quando a marcação de ações está bloqueada no Painel Web)
         const filtrosRow = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
             .setCustomId('painel_filtro_GRANDE')
             .setLabel('Grandes')
             .setEmoji('🔴')
-            .setStyle(discord_js_1.ButtonStyle.Secondary), new discord_js_1.ButtonBuilder()
+            .setStyle(discord_js_1.ButtonStyle.Secondary)
+            .setDisabled(!marcacaoAtiva), new discord_js_1.ButtonBuilder()
             .setCustomId('painel_filtro_MEDIO')
             .setLabel('Médias')
             .setEmoji('🟡')
-            .setStyle(discord_js_1.ButtonStyle.Secondary), new discord_js_1.ButtonBuilder()
+            .setStyle(discord_js_1.ButtonStyle.Secondary)
+            .setDisabled(!marcacaoAtiva), new discord_js_1.ButtonBuilder()
             .setCustomId('painel_horarios_livres')
             .setLabel('Vagas Livres')
             .setEmoji('🕒')
-            .setStyle(discord_js_1.ButtonStyle.Primary));
+            .setStyle(discord_js_1.ButtonStyle.Primary)
+            .setDisabled(!marcacaoAtiva));
         components.push(filtrosRow);
         // Linha 2 de Botões: Minhas Solicitações e Atualizar
         const botoesRow = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
