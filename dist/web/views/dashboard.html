@@ -575,22 +575,7 @@
               <option value="SUSPENSO">⚪ Suspenso</option>
             </select>
           </div>
-          <div class="table-container" style="margin-top: 10px; margin-bottom: 10px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Horário</th>
-                  <th>Ação</th>
-                  <th>Duração</th>
-                  <th>Status</th>
-                  <th>Jogador</th>
-                  <th>Origem</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody id="t-horarios"></tbody>
-            </table>
-          </div>
+          <div id="t-horarios-grupos" style="margin-top: 10px; margin-bottom: 10px;"></div>
         </div>
       </section>
 
@@ -1803,6 +1788,15 @@
         }))
         .filter(x => x.acoes.length > 0);
     }
+    // Vagas do Dia: mesmos grupos, mas mantendo a ordem de horário da API (sem reordenar)
+    function gruposDeHorariosPorPorte(horarios) {
+      return definirGruposAcoes()
+        .map(g => ({
+          grupo: g,
+          horarios: (horarios || []).filter(h => obterPorteGrupo({ porte: h.acao_porte }) === g.chave)
+        }))
+        .filter(x => x.horarios.length > 0);
+    }
     function montarCardAcao(a) {
       let regras = {};
       try { regras = JSON.parse(a.regras); } catch {}
@@ -1955,7 +1949,7 @@
         return;
       }
 
-      box.innerHTML = acoes.map(a => {
+      const linhaGrade = a => {
         const itens = gradeCache.filter(g => g.acao_id === a.id);
         const chips = itens.map(g => `
           <span class="chip-hora ${g.ativo ? '' : 'pausado'}" title="${escapeHtml(g.dias_descricao)}${g.observacoes ? ' • ' + escapeHtml(g.observacoes) : ''}">
@@ -1973,6 +1967,18 @@
               <button class="chip-add" onclick="abrirModalGrade(null, ${a.id})">＋ horário</button>
             </div>
           </div>`;
+      };
+      // Mesmos grupos de porte da aba Ações: 🟢 Pequeno → 🟡 Médio → 🔴 Grande
+      box.innerHTML = agruparAcoesPorPorte(acoes).map(({ grupo, acoes: acoesDoGrupo }, i) => {
+        const comFixo = acoesDoGrupo.filter(a => gradeCache.some(g => g.acao_id === a.id)).length;
+        return `
+          <div class="acoes-grupo-header" style="border-left-color: ${grupo.cor}; margin-top: ${i === 0 ? '4px' : '14px'};">
+            <span style="font-size: 20px; line-height: 1;">${grupo.emoji}</span>
+            <div style="flex: 1;"><h3>${grupo.titulo}</h3>
+            <span class="acoes-grupo-sub">${comFixo} de ${acoesDoGrupo.length} com horário fixo</span></div>
+            <span class="badge badge-neutral">${acoesDoGrupo.length} (${acoesDoGrupo.length === 1 ? 'ação' : 'ações'})</span>
+          </div>
+          ${acoesDoGrupo.map(linhaGrade).join('')}`;
       }).join('');
     }
 
@@ -2103,18 +2109,20 @@
         if (statusF) params.set('status', statusF);
         const horarios = await apiFetch('/api/horarios?' + params.toString());
 
-        const tbody = document.getElementById('t-horarios');
-        tbody.innerHTML = '';
+        // Vagas organizadas nos mesmos grupos de porte da aba Ações (🟢🟡🔴),
+        // cada grupo com sua tabela; grupos vazios não aparecem.
+        const cont = document.getElementById('t-horarios-grupos');
+        cont.innerHTML = '';
         if (horarios.length === 0) {
           const dica = diaSelecionado < hojeServidor
             ? 'Vagas vencidas sem uso são apagadas automaticamente; apenas as que tiveram solicitações ficam no histórico.'
             : 'Nenhuma vaga neste dia. Adicione horários fixos na Grade Diária acima.';
-          tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 22px;">${dica}</td></tr>`;
+          cont.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 22px;">${dica}</div>`;
           return;
         }
 
         const ehHoje = diaSelecionado === hojeServidor;
-        horarios.forEach(h => {
+        const linhaHtml = h => {
           let badgeClass = 'badge-neutral', rotulo = h.status;
           if (h.status === 'DISPONIVEL') { badgeClass = 'badge-success'; rotulo = 'Disponível'; }
           if (h.status === 'RESERVADO') { badgeClass = 'badge-warning'; rotulo = 'Em análise'; }
@@ -2122,21 +2130,38 @@
           if (h.status === 'SUSPENSO') { rotulo = 'Suspenso'; }
           const encerrado = diaSelecionado < hojeServidor || (ehHoje && h.hora_inicio <= resumo.agora);
           const origem = h.grade_id ? '<span title="Gerado pela grade diária">🔁 Grade</span>' : '<span title="Criado manualmente para este dia">✋ Extra</span>';
-          const tr = document.createElement('tr');
-          if (encerrado) tr.style.opacity = '0.55';
-          tr.innerHTML = `
-            <td><b style="font-size: 15px;">${h.hora_inicio}</b>${encerrado ? ' <small style="color: var(--text-muted);">(encerrado)</small>' : ''}</td>
-            <td><b>${escapeHtml(h.acao_nome)}</b></td>
-            <td>${h.duracao} min</td>
-            <td><span class="badge ${badgeClass}">${rotulo}</span></td>
-            <td><small>${h.jogador_tag ? escapeHtml(h.jogador_tag) : '-'}</small></td>
-            <td><small>${origem}</small></td>
-            <td>
-              ${h.status === 'DISPONIVEL' && !encerrado ? `<button class="btn btn-sm btn-danger" onclick="removerHorario(${h.id})" title="${h.grade_id ? 'Fecha só esta vaga de hoje; a grade continua valendo nos outros dias' : 'Excluir vaga'}">Fechar vaga</button>` : ''}
-              ${h.status !== 'DISPONIVEL' && !encerrado ? `<button class="btn btn-sm btn-secondary" onclick="liberarHorario(${h.id})">Liberar</button>` : ''}
-            </td>
-          `;
-          tbody.appendChild(tr);
+          return `
+            <tr${encerrado ? ' style="opacity: 0.55;"' : ''}>
+              <td><b style="font-size: 15px;">${h.hora_inicio}</b>${encerrado ? ' <small style="color: var(--text-muted);">(encerrado)</small>' : ''}</td>
+              <td><b>${escapeHtml(h.acao_nome)}</b></td>
+              <td>${h.duracao} min</td>
+              <td><span class="badge ${badgeClass}">${rotulo}</span></td>
+              <td><small>${h.jogador_tag ? escapeHtml(h.jogador_tag) : '-'}</small></td>
+              <td><small>${origem}</small></td>
+              <td>
+                ${h.status === 'DISPONIVEL' && !encerrado ? `<button class="btn btn-sm btn-danger" onclick="removerHorario(${h.id})" title="${h.grade_id ? 'Fecha só esta vaga de hoje; a grade continua valendo nos outros dias' : 'Excluir vaga'}">Fechar vaga</button>` : ''}
+                ${h.status !== 'DISPONIVEL' && !encerrado ? `<button class="btn btn-sm btn-secondary" onclick="liberarHorario(${h.id})">Liberar</button>` : ''}
+              </td>
+            </tr>`;
+        };
+        const theadHtml = '<thead><tr><th>Horário</th><th>Ação</th><th>Duração</th><th>Status</th><th>Jogador</th><th>Origem</th><th>Ações</th></tr></thead>';
+        gruposDeHorariosPorPorte(horarios).forEach(({ grupo, horarios: hs }, i) => {
+          const header = document.createElement('div');
+          header.className = 'acoes-grupo-header';
+          header.style.borderLeftColor = grupo.cor;
+          header.style.marginTop = i === 0 ? '4px' : '14px';
+          const livres = hs.filter(h => h.status === 'DISPONIVEL').length;
+          header.innerHTML =
+            '<span style="font-size: 20px; line-height: 1;">' + grupo.emoji + '</span>' +
+            '<div style="flex: 1;"><h3>' + grupo.titulo + '</h3>' +
+            '<span class="acoes-grupo-sub">' + livres + ' livre(s) de ' + hs.length + '</span></div>' +
+            '<span class="badge badge-neutral">' + hs.length + (hs.length === 1 ? ' vaga' : ' vagas') + '</span>';
+          cont.appendChild(header);
+          const wrap = document.createElement('div');
+          wrap.className = 'table-container';
+          wrap.style.marginTop = '8px';
+          wrap.innerHTML = '<table>' + theadHtml + '<tbody>' + hs.map(linhaHtml).join('') + '</tbody></table>';
+          cont.appendChild(wrap);
         });
       } catch {}
     }
