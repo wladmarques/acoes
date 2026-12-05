@@ -5,6 +5,7 @@ const connection_1 = require("../database/connection");
 const timeUtils_1 = require("../utils/timeUtils");
 const nomesService_1 = require("./nomesService");
 const ocorrenciaService_1 = require("./ocorrenciaService");
+const organizacoesRepository_1 = require("../database/repositories/organizacoesRepository");
 class RelatorioService {
     static async gerarRelatorio(filtros = {}) {
         const db = await (0, connection_1.getDatabase)();
@@ -53,6 +54,11 @@ class RelatorioService {
         else if (filtros.periodo === 'mes')
             desdeOcorrencias = new Date(agora.getTime() - 30 * 86400000).toISOString();
         const ocorrencias = await ocorrenciaService_1.OcorrenciaService.listar({ desde: desdeOcorrencias, acao_id: filtros.acao_id });
+        // Organizações solicitantes (vínculo por solicitação) e solicitações
+        // que tiveram ao menos uma ocorrência/observação registrada
+        const organizacoes = await organizacoesRepository_1.OrganizacoesRepository.listar();
+        const nomePorOrganizacao = new Map(organizacoes.map(o => [o.id, o.nome]));
+        const solsComOcorrencia = new Set(ocorrencias.map(o => o.solicitacao_id));
         // Nomes exibidos = apelido atual no servidor da Polícia (ex.: "Cel Marques"), não o usuário do Discord
         await nomesService_1.NomesService.aplicar(todasSolicitacoes);
         await nomesService_1.NomesService.aplicar(ocorrencias);
@@ -77,6 +83,7 @@ class RelatorioService {
         const mapaPoliciais = new Map();
         const mapaJogadores = new Map();
         const mapaMotivos = new Map();
+        const mapaOrganizacoes = new Map();
         for (const sol of todasSolicitacoes) {
             if (sol.status === 'APROVADA')
                 totalAprovadas++;
@@ -150,6 +157,8 @@ class RelatorioService {
                 estJog = {
                     jogador_tag: sol.jogador_tag,
                     jogador_id: sol.jogador_id,
+                    organizacao_id: null,
+                    organizacao_nome: null,
                     total: 0,
                     aprovadas: 0,
                     rejeitadas: 0,
@@ -158,6 +167,10 @@ class RelatorioService {
                 };
                 mapaJogadores.set(chaveJog, estJog);
             }
+            // Organização do jogador: a mais recente não nula (iteramos do mais novo p/ mais antigo)
+            if (!estJog.organizacao_id && sol.organizacao_id)
+                estJog.organizacao_id = sol.organizacao_id;
+            estJog.organizacao_nome = estJog.organizacao_id ? (nomePorOrganizacao.get(estJog.organizacao_id) || null) : null;
             estJog.total++;
             if (sol.status === 'APROVADA' || sol.status === 'CONCLUIDA')
                 estJog.aprovadas++;
@@ -165,6 +178,27 @@ class RelatorioService {
                 estJog.rejeitadas++;
             if (sol.status === 'CANCELADA')
                 estJog.canceladas++;
+            // Agrupamento por Organização (solicitações × decisões × observações)
+            const chaveOrg = sol.organizacao_id != null ? String(sol.organizacao_id) : 'sem-org';
+            let estOrg = mapaOrganizacoes.get(chaveOrg);
+            if (!estOrg) {
+                estOrg = {
+                    org_id: sol.organizacao_id != null ? sol.organizacao_id : null,
+                    org_nome: sol.organizacao_id != null ? (nomePorOrganizacao.get(sol.organizacao_id) || 'Organização removida') : 'Sem organização',
+                    total: 0,
+                    aprovadas: 0,
+                    rejeitadas: 0,
+                    com_observacao: 0
+                };
+                mapaOrganizacoes.set(chaveOrg, estOrg);
+            }
+            estOrg.total++;
+            if (sol.status === 'APROVADA' || sol.status === 'CONCLUIDA')
+                estOrg.aprovadas++;
+            if (sol.status === 'REJEITADA')
+                estOrg.rejeitadas++;
+            if (solsComOcorrencia.has(sol.id))
+                estOrg.com_observacao++;
             // Motivos de rejeição
             if (sol.status === 'REJEITADA' && sol.motivo_rejeicao) {
                 const motivoNormalizado = sol.motivo_rejeicao.trim();
@@ -216,6 +250,7 @@ class RelatorioService {
             porAcao: Array.from(mapaAcoes.values()).sort((a, b) => b.total - a.total),
             porPolicial: Array.from(mapaPoliciais.values()).sort((a, b) => b.totalDecisoes - a.totalDecisoes),
             porJogador: Array.from(mapaJogadores.values()).sort((a, b) => b.total - a.total),
+            porOrganizacao: Array.from(mapaOrganizacoes.values()).sort((a, b) => b.total - a.total),
             motivosRejeicao: motivosArray,
             ocorrencias: ocorrencias.map(o => ({ ...o, tipo_rotulo: (0, ocorrenciaService_1.rotuloOcorrencia)(o.tipo) })),
             ocorrenciasPorTipo,
