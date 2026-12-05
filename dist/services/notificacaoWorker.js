@@ -77,7 +77,7 @@ class NotificacaoWorker {
                             .setColor(constants_1.CORES.PENDENTE)
                             .setTitle(`${constants_1.EMOJIS.POLICIA} NOVA SOLICITAÇÃO DE AÇÃO #${sol.id}`)
                             .setDescription(`Uma nova ação foi solicitada e aguarda autorização da Polícia.`)
-                            .addFields({ name: '📍 Ação', value: `**${sol.acao_nome}** (${sol.acao_categoria})`, inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}> (\`${sol.jogador_tag}\`)`, inline: true }, { name: '⏰ Data & Horário', value: `📅 ${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às 🕒 ${sol.horario_hora_inicio} (${sol.horario_duracao} min)`, inline: false }, { name: '📊 Status', value: '🟡 **PENDENTE DE ANÁLISE**', inline: true }, { name: '📅 Solicitada em', value: timeUtils_1.TimeUtils.formatDateTimePtBr(sol.solicitada_em), inline: true })
+                            .addFields({ name: '📍 Ação', value: `**${sol.acao_nome}** (${sol.acao_categoria})`, inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}> (\`${sol.jogador_tag}\`)`, inline: true }, { name: '👥 Quantidade', value: sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informada', inline: true }, { name: '⏰ Data & Horário', value: `📅 ${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às 🕒 ${sol.horario_hora_inicio} (${sol.horario_duracao} min)`, inline: false }, { name: '📊 Status', value: '🟡 **PENDENTE DE ANÁLISE**', inline: true }, { name: '📅 Solicitada em', value: timeUtils_1.TimeUtils.formatDateTimePtBr(sol.solicitada_em), inline: true })
                             .setFooter({ text: 'Clique nos botões abaixo para avaliar a solicitação.' })
                             .setTimestamp();
                         if (sol.acao_imagem_url) {
@@ -106,7 +106,7 @@ class NotificacaoWorker {
                             .setColor(constants_1.CORES.APROVADO)
                             .setTitle(`🟢 AÇÃO APROVADA — ${sol.acao_nome.toUpperCase()}`)
                             .setDescription(`A corporação policial autorizou a realização da ação abaixo:`)
-                            .addFields({ name: '📅 Data', value: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data), inline: true }, { name: '⏰ Horário', value: sol.horario_hora_inicio, inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}>`, inline: true }, { name: '👮 Oficial Responsável', value: `<@${sol.policial_id}>${payload.policial_tag ? ` (${payload.policial_tag})` : ''}`, inline: true }, { name: '🛡️ Status', value: '🔵 **Aprovada pela Polícia**', inline: true })
+                            .addFields({ name: '📅 Data', value: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data), inline: true }, { name: '⏰ Horário', value: sol.horario_hora_inicio, inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}>`, inline: true }, { name: '👥 Participantes', value: sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informado', inline: true }, { name: '👮 Oficial Responsável', value: `<@${sol.policial_id}>${payload.policial_tag ? ` (${payload.policial_tag})` : ''}`, inline: true }, { name: '🛡️ Status', value: '🔵 **Aprovada pela Polícia**', inline: true })
                             .setFooter({ text: 'Cidade FiveM • Gestão Oficial de Ações' })
                             .setTimestamp();
                         if (sol.acao_imagem_url) {

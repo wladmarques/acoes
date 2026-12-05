@@ -13,6 +13,9 @@ const configRepository_1 = require("../../database/repositories/configRepository
 const ocorrenciaService_1 = require("../../services/ocorrenciaService");
 const avisosService_1 = require("../../services/avisosService");
 const ocorrenciaDiscord_1 = require("../ocorrenciaDiscord");
+const agendamentoService_1 = require("../../services/agendamentoService");
+const organizacoesRepository_1 = require("../../database/repositories/organizacoesRepository");
+const ephemeralCleaner_1 = require("../ephemeralCleaner");
 /** Primeiro arquivo enviado em um campo de upload do modal (ou null). */
 function primeiroAnexo(interaction, campo) {
     try {
@@ -42,10 +45,57 @@ function textoOpcional(interaction, campo) {
 const nomesService_1 = require("../../services/nomesService");
 class ModalHandler {
     static async handle(interaction) {
-        const { customId, guild, user } = interaction;
+        const { customId, guild, user, member } = interaction;
         if (!guild)
             return;
         try {
+            // 0. JOGADOR: Quantidade de pessoas (pré-solicitação de horário)
+            if (customId.startsWith('modal_quantidade_')) {
+                const horarioId = parseInt(customId.replace('modal_quantidade_', ''), 10);
+                const textoQuantidade = (interaction.fields.getTextInputValue(`quantidade_pessoas_${horarioId}`) || '').trim();
+                const quantidadeBruta = parseInt(textoQuantidade, 10);
+                const quantidade = Number.isInteger(quantidadeBruta) ? quantidadeBruta : null;
+                // Se veio da tela de confirmação efêmera, o resultado substitui essa mesma mensagem
+                const noLugar = (0, ephemeralCleaner_1.ehMensagemEfemera)(interaction);
+                if (noLugar) {
+                    await interaction.deferUpdate();
+                }
+                else {
+                    await interaction.deferReply({ flags: discord_js_1.MessageFlags.Ephemeral });
+                }
+                // Identifica a organização do jogador pelo cargo do Discord (uma por jogador)
+                const orgJogador = await organizacoesRepository_1.OrganizacoesRepository.buscarPorRoleIds(member?.roles?.cache ? Array.from(member.roles.cache.keys()) : []);
+                const resultado = await agendamentoService_1.AgendamentoService.solicitarHorario(horarioId, user.id, await nomesService_1.NomesService.nomeDe(interaction), guild.id, orgJogador?.id ?? null, quantidade);
+                if (!resultado.sucesso) {
+                    await interaction.editReply({
+                        content: `${constants_1.EMOJIS.AVISO} ${resultado.motivo}\n\nSe precisar, clique novamente em **Confirmar Solicitação** na tela anterior para tentar de novo.`,
+                        embeds: [],
+                        components: []
+                    });
+                    return;
+                }
+                const sol = resultado.solicitacao;
+                const qtd = sol?.quantidade ?? quantidade;
+                await interaction.editReply({
+                    content: `${constants_1.EMOJIS.SUCESSO} Sua solicitação para a ação **${sol.acao_nome}** em **${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às ${sol.horario_hora_inicio}** (${qtd} ${qtd === 1 ? 'pessoa' : 'pessoas'}) foi enviada para análise da Polícia! Você receberá o resultado por DM e no canal de avisos.`,
+                    embeds: [],
+                    components: []
+                });
+                // Mensagem pública (não efêmera) do diálogo: desativa os botões
+                if (!noLugar)
+                    try {
+                        const rowDesativada = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
+                            .setCustomId('btn_concluido')
+                            .setLabel('Solicitação Enviada')
+                            .setStyle(discord_js_1.ButtonStyle.Success)
+                            .setDisabled(true));
+                        await interaction.message.edit({ components: [rowDesativada] });
+                    }
+                    catch { }
+                // Atualiza o painel público
+                await painelService_1.PainelService.publicarOuAtualizarPainel(interaction.client, guild.id);
+                return;
+            }
             // 1. REJEIÇÃO POLICIAL
             if (customId.startsWith('modal_rejeitar_')) {
                 const solId = parseInt(customId.replace('modal_rejeitar_', ''), 10);

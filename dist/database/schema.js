@@ -112,6 +112,7 @@ async function initDatabaseSchema(db) {
       mensagem_policia_id TEXT,
       historico TEXT NOT NULL DEFAULT '[]',
       organizacao_id INTEGER,
+      quantidade INTEGER,
       FOREIGN KEY (horario_id) REFERENCES horarios(id) ON DELETE CASCADE,
       FOREIGN KEY (acao_id) REFERENCES acoes(id) ON DELETE CASCADE
     );
@@ -269,6 +270,10 @@ async function initDatabaseSchema(db) {
             logger_1.logger.info("[MIGRAÇÃO] Coluna 'organizacao_id' adicionada à tabela solicitacoes.");
         }
         await db.exec('CREATE INDEX IF NOT EXISTS idx_solicitacoes_organizacao ON solicitacoes(organizacao_id);');
+        if (!colsSolicitacoes.includes('quantidade')) {
+            await db.exec('ALTER TABLE solicitacoes ADD COLUMN quantidade INTEGER;');
+            logger_1.logger.info("[MIGRAÇÃO] Coluna 'quantidade' adicionada à tabela solicitacoes.");
+        }
     }
     catch (migErr) {
         logger_1.logger.warn('[MIGRAÇÃO] Aviso ao verificar colunas incrementais:', migErr);

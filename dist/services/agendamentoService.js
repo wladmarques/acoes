@@ -15,7 +15,7 @@ class AgendamentoService {
      * Realiza a reserva de um horário de forma estritamente transacional e atômica.
      * Garante que dois jogadores nunca conseguirão agendar o mesmo horário simultaneamente.
      */
-    static async solicitarHorario(horarioId, jogadorId, jogadorTag, guildId, organizacaoId = null) {
+    static async solicitarHorario(horarioId, jogadorId, jogadorTag, guildId, organizacaoId = null, quantidade = null) {
         return mutex_1.dbTransactionMutex.runExclusive(async () => {
             const db = await (0, connection_1.getDatabase)();
             const config = await configRepository_1.ConfigRepository.obterConfig(guildId);
@@ -55,6 +55,23 @@ class AgendamentoService {
                 if (!organizacao) {
                     await db.run('ROLLBACK;');
                     return { sucesso: false, motivo: 'A organização vinculada ao seu cargo não está mais cadastrada. Fale com a administração.' };
+                }
+                // 2.2. Quantidade de pessoas: obrigatória e dentro da faixa da ação
+                // (mesmos valores exibidos ao jogador: min_criminosos/max_criminosos das regras).
+                let regrasAcao = {};
+                try { regrasAcao = JSON.parse(acao.regras || '{}'); } catch { }
+                const minCriminosos = regrasAcao.min_criminosos || 1;
+                const maxCriminosos = regrasAcao.max_criminosos || 10;
+                if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 500) {
+                    await db.run('ROLLBACK;');
+                    return { sucesso: false, motivo: `Informe a quantidade de pessoas da ação (número inteiro, entre ${minCriminosos} e ${maxCriminosos}).` };
+                }
+                if (quantidade < minCriminosos || quantidade > maxCriminosos) {
+                    await db.run('ROLLBACK;');
+                    return {
+                        sucesso: false,
+                        motivo: `A ação ${acao.nome} exige entre ${minCriminosos} e ${maxCriminosos} criminoso(s). Você informou ${quantidade}.`
+                    };
                 }
                 // 3. Validação temporal (antecedência mínima POR PORTE da ação e limite futuro)
                 const antecedenciaAcao = configRepository_1.ConfigRepository.antecedenciaParaPorte(config, acao.porte || 'MEDIO');
@@ -126,13 +143,13 @@ class AgendamentoService {
                         data_hora: agora,
                         usuario_id: jogadorId,
                         usuario_tag: jogadorTag,
-                        detalhes: 'Solicitação registrada pelo jogador no painel'
+                        detalhes: `Solicitação registrada pelo jogador no painel (${quantidade} ${quantidade === 1 ? 'pessoa' : 'pessoas'})`
                     }
                 ]);
                 // 4. Insere a solicitação com status PENDENTE (vinculada à organização do jogador)
                 const solResult = await db.run(`INSERT INTO solicitacoes (
-            horario_id, acao_id, jogador_id, jogador_tag, status, solicitada_em, historico, organizacao_id
-          ) VALUES (?, ?, ?, ?, 'PENDENTE', ?, ?, ?)`, [horario.id, acao.id, jogadorId, jogadorTag, agora, historicoInicial, organizacao.id]);
+            horario_id, acao_id, jogador_id, jogador_tag, status, solicitada_em, historico, organizacao_id, quantidade
+          ) VALUES (?, ?, ?, ?, 'PENDENTE', ?, ?, ?, ?)`, [horario.id, acao.id, jogadorId, jogadorTag, agora, historicoInicial, organizacao.id, quantidade]);
                 const solicitacaoId = solResult.lastID;
                 // 5. Atualiza o horário para RESERVADO de forma condicional
                 const updateResult = await db.run(`UPDATE horarios 
@@ -168,7 +185,7 @@ class AgendamentoService {
                 // 9. Enfileira notificação DM de confirmação ao Jogador
                 await notificacoesRepository_1.NotificacoesRepository.enfileirar('DM_JOGADOR', 'USUARIO', jogadorId, {
                     titulo: 'Solicitação Enviada com Sucesso!',
-                    mensagem: `Sua solicitação para a ação **${acao.nome}** em **${timeUtils_1.TimeUtils.formatDatePtBr(horario.data)} às ${horario.hora_inicio}** foi enviada e está aguardando análise policial.`
+                    mensagem: `Sua solicitação para a ação **${acao.nome}** em **${timeUtils_1.TimeUtils.formatDatePtBr(horario.data)} às ${horario.hora_inicio}** (${quantidade} ${quantidade === 1 ? 'pessoa' : 'pessoas'}) foi enviada e está aguardando análise policial.`
                 }, solicitacaoId, `dm_solicitacao_criada_${solicitacaoId}`);
                 return {
                     sucesso: true,

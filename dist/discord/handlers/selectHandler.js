@@ -79,7 +79,7 @@ class SelectHandler {
                     value: `• Criminosos: **${regras.min_criminosos || 1} a ${regras.max_criminosos || 10}**\n• Polícia: **${regras.min_policiais || 1} a ${regras.max_policiais || 10}**\n• Armamento: **${regras.armamento_minimo || 'Padrão'}**\n• Negociação: **${regras.negociacao_obrigatoria ? 'Obrigatória' : 'Opcional'}**`,
                     inline: false
                 })
-                    .setFooter({ text: 'Clique em Confirmar para enviar à Polícia ou Cancelar para desistir.' });
+                    .setFooter({ text: 'Clique em Confirmar para informar a quantidade de pessoas e enviar à Polícia, ou Cancelar para desistir.' });
                 const rowBotoes = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
                     .setCustomId(`confirmar_agendamento_${horarioId}`)
                     .setLabel('Confirmar Solicitação')

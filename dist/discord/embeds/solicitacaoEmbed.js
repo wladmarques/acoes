@@ -27,6 +27,10 @@ class SolicitacaoEmbedBuilder {
             name: '🕒 Solicitada Em',
             value: timeUtils_1.TimeUtils.formatDateTimePtBr(sol.solicitada_em),
             inline: true
+        }, {
+            name: '👥 Quantidade',
+            value: sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informada',
+            inline: true
         });
         if (sol.policial_id) {
             embed.addFields({
