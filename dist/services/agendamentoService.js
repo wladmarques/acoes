@@ -6,6 +6,7 @@ const solicitacoesRepository_1 = require("../database/repositories/solicitacoesR
 const auditoriaRepository_1 = require("../database/repositories/auditoriaRepository");
 const notificacoesRepository_1 = require("../database/repositories/notificacoesRepository");
 const configRepository_1 = require("../database/repositories/configRepository");
+const organizacoesRepository_1 = require("../database/repositories/organizacoesRepository");
 const timeUtils_1 = require("../utils/timeUtils");
 const mutex_1 = require("../utils/mutex");
 const logger_1 = require("../utils/logger");
@@ -14,7 +15,7 @@ class AgendamentoService {
      * Realiza a reserva de um horário de forma estritamente transacional e atômica.
      * Garante que dois jogadores nunca conseguirão agendar o mesmo horário simultaneamente.
      */
-    static async solicitarHorario(horarioId, jogadorId, jogadorTag, guildId) {
+    static async solicitarHorario(horarioId, jogadorId, jogadorTag, guildId, organizacaoId = null) {
         return mutex_1.dbTransactionMutex.runExclusive(async () => {
             const db = await (0, connection_1.getDatabase)();
             const config = await configRepository_1.ConfigRepository.obterConfig(guildId);
@@ -41,6 +42,20 @@ class AgendamentoService {
                     await db.run('ROLLBACK;');
                     return { sucesso: false, motivo: 'Esta ação foi suspensa ou desativada pela administração.' };
                 }
+                // 2.1. Organização: o jogador precisa pertencer a uma organização cadastrada
+                // (identificada pelo cargo do Discord informado no botão de confirmação).
+                if (!organizacaoId) {
+                    await db.run('ROLLBACK;');
+                    return {
+                        sucesso: false,
+                        motivo: 'Não foi possível identificar a organização do seu cargo no Discord. Para marcar ações, você precisa pertencer a uma organização cadastrada — confira seu cargo com a administração.'
+                    };
+                }
+                const organizacao = await organizacoesRepository_1.OrganizacoesRepository.buscarPorId(organizacaoId);
+                if (!organizacao) {
+                    await db.run('ROLLBACK;');
+                    return { sucesso: false, motivo: 'A organização vinculada ao seu cargo não está mais cadastrada. Fale com a administração.' };
+                }
                 // 3. Validação temporal (antecedência mínima POR PORTE da ação e limite futuro)
                 const antecedenciaAcao = configRepository_1.ConfigRepository.antecedenciaParaPorte(config, acao.porte || 'MEDIO');
                 const validacaoTempo = timeUtils_1.TimeUtils.isHorarioValido(horario.data, horario.hora_inicio, antecedenciaAcao, config.max_dias_agendamento, config.timezone);
@@ -56,8 +71,24 @@ class AgendamentoService {
                         motivo: 'As ações só podem ser marcadas para o dia de hoje. Volte no dia da ação para solicitar este horário.'
                     };
                 }
-                // 3.1. Validação de limites diários por porte e limite total
+                // 3.1. Validação de limites diários: organização (por porte) e limite global
                 const porteAcao = acao.porte || 'MEDIO';
+                const limiteOrg = {
+                    'PEQUENO': organizacao.limite_pequeno_dia,
+                    'MEDIO': organizacao.limite_medio_dia,
+                    'GRANDE': organizacao.limite_grande_dia
+                }[porteAcao] ?? 0;
+                if (limiteOrg > 0) {
+                    const aprovadasOrg = await organizacoesRepository_1.OrganizacoesRepository.contarAprovadasNoDia(horario.data, porteAcao, organizacao.id);
+                    if (aprovadasOrg >= limiteOrg) {
+                        const nomePorte = porteAcao === 'PEQUENO' ? 'PEQUENO' : porteAcao === 'MEDIO' ? 'MÉDIO' : 'GRANDE';
+                        await db.run('ROLLBACK;');
+                        return {
+                            sucesso: false,
+                            motivo: `A sua organização (${organizacao.nome}) atingiu o limite diário de ${limiteOrg} ação(ões) de ${nomePorte} porte em ${timeUtils_1.TimeUtils.formatDatePtBr(horario.data)}.`
+                        };
+                    }
+                }
                 if (config.max_acoes_total_dia && config.max_acoes_total_dia > 0) {
                     const totalAprovadas = await solicitacoesRepository_1.SolicitacoesRepository.contarAcoesPorDataEPorte(horario.data, undefined, ['APROVADA']);
                     if (totalAprovadas >= config.max_acoes_total_dia) {
@@ -98,10 +129,10 @@ class AgendamentoService {
                         detalhes: 'Solicitação registrada pelo jogador no painel'
                     }
                 ]);
-                // 4. Insere a solicitação com status PENDENTE
+                // 4. Insere a solicitação com status PENDENTE (vinculada à organização do jogador)
                 const solResult = await db.run(`INSERT INTO solicitacoes (
-            horario_id, acao_id, jogador_id, jogador_tag, status, solicitada_em, historico
-          ) VALUES (?, ?, ?, ?, 'PENDENTE', ?, ?)`, [horario.id, acao.id, jogadorId, jogadorTag, agora, historicoInicial]);
+            horario_id, acao_id, jogador_id, jogador_tag, status, solicitada_em, historico, organizacao_id
+          ) VALUES (?, ?, ?, ?, 'PENDENTE', ?, ?, ?)`, [horario.id, acao.id, jogadorId, jogadorTag, agora, historicoInicial, organizacao.id]);
                 const solicitacaoId = solResult.lastID;
                 // 5. Atualiza o horário para RESERVADO de forma condicional
                 const updateResult = await db.run(`UPDATE horarios 

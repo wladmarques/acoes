@@ -246,6 +246,7 @@
       <li class="nav-item" onclick="trocarAba('solicitacoes')">👮 Análise Policial</li>
       <li class="nav-item" onclick="trocarAba('configuracoes')">⚙️ Configurações</li>
       <li class="nav-item" onclick="trocarAba('backups')">💾 Backups & Auditoria</li>
+      <li class="nav-item" onclick="trocarAba('organizacoes')">👥 Organizações</li>
     </ul>
     <div class="user-box">
       <span style="font-size: 13px; color: var(--text-muted);">Admin Logado</span>
@@ -748,6 +749,37 @@
         </div>
       </section>
 
+      <!-- ABA: ORGANIZAÇÕES (limites diários de ações por porte) -->
+      <section id="tab-organizacoes" class="tab-pane">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <div>
+            <h3>Organizações & Limites Diários por Porte</h3>
+            <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              Cada organização tem um cargo do Discord e um limite de ações aprovadas por dia, conforme o porte (0 = sem limite).
+              Jogadores sem o cargo de uma organização cadastrada não conseguem marcar ações.
+            </p>
+          </div>
+          <button class="btn btn-success" onclick="novaOrganizacao()">➕ Nova Organização</button>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Organização</th>
+                <th>Cargo do Discord</th>
+                <th>🟢 Pequeno / dia</th>
+                <th>🟡 Médio / dia</th>
+                <th>🔴 Grande / dia</th>
+                <th style="width: 170px;">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="org-tbody">
+              <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Carregando…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <!-- ABA 6: BACKUPS & AUDITORIA -->
       <section id="tab-backups" class="tab-pane">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
@@ -794,6 +826,46 @@
   </main>
 
   <!-- MODAL: NOVA AÇÃO -->
+  <div id="modal-organizacao" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-organizacao-titulo">👥 Nova Organização</h3>
+        <button class="modal-close" onclick="fecharModal('modal-organizacao')">&times;</button>
+      </div>
+      <form id="form-organizacao" onsubmit="salvarOrganizacao(event)">
+        <input type="hidden" id="org-id" value="">
+        <div class="form-group">
+          <label>Nome da Organização</label>
+          <input type="text" id="org-nome" class="form-control" placeholder="Ex.: Los Santos Vagos" maxlength="60" required>
+        </div>
+        <div class="form-group">
+          <label>Cargo (role) do Discord</label>
+          <input type="text" id="org-role" class="form-control" placeholder="ID numérico do cargo" required>
+          <small style="color: var(--text-muted);">Jogadores com este cargo no Discord pertencem à organização.</small>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>🟢 Limite de Pequeno porte / dia</label>
+            <input type="number" id="org-limite-pequeno" class="form-control" value="0" min="0" max="999">
+          </div>
+          <div class="form-group">
+            <label>🟡 Limite de Médio porte / dia</label>
+            <input type="number" id="org-limite-medio" class="form-control" value="0" min="0" max="999">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>🔴 Limite de Grande porte / dia</label>
+          <input type="number" id="org-limite-grande" class="form-control" value="0" min="0" max="999">
+        </div>
+        <p style="font-size: 12px; color: var(--text-muted);">0 = sem limite para esse porte. A contagem considera ações <b>aprovadas</b> no dia da ação.</p>
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px;">
+          <button type="button" class="btn" onclick="fecharModal('modal-organizacao')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">💾 Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="modal-acao" class="modal-overlay">
     <div class="modal-box">
       <div class="modal-header">
@@ -1221,6 +1293,7 @@
         'solicitacoes': 'Central de Decisões da Polícia',
         'configuracoes': 'Configurações de Canais e Regras',
         'backups': 'Armazenamento SQLite & Auditoria',
+        'organizacoes': 'Organizações & Limites Diários por Porte',
       };
       document.getElementById('page-title').textContent = titulos[abaId] || 'Painel de Ações';
 
@@ -1235,6 +1308,94 @@
       if (abaId === 'solicitacoes') items[4].classList.add('active');
       if (abaId === 'configuracoes') items[5].classList.add('active');
       if (abaId === 'backups') items[6].classList.add('active');
+      if (abaId === 'organizacoes') { items[7].classList.add('active'); carregarOrganizacoes(); }
+    }
+
+    // ===== ORGANIZAÇÕES (limites diários por porte) =====
+    let orgsCache = [];
+    async function carregarOrganizacoes() {
+      const tbody = document.getElementById('org-tbody');
+      try {
+        const lista = await apiFetch('/api/organizacoes');
+        orgsCache = Array.isArray(lista) ? lista : [];
+        if (orgsCache.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Nenhuma organização cadastrada. Clique em "➕ Nova Organização".</td></tr>';
+          return;
+        }
+        const lim = v => v > 0 ? v : '<span style="color: var(--text-muted);">sem limite</span>';
+        tbody.innerHTML = orgsCache.map(o => `
+          <tr>
+            <td><strong>${escapeHtml(o.nome)}</strong></td>
+            <td><code>${escapeHtml(o.role_id)}</code></td>
+            <td>${lim(o.limite_pequeno_dia)}</td>
+            <td>${lim(o.limite_medio_dia)}</td>
+            <td>${lim(o.limite_grande_dia)}</td>
+            <td>
+              <button class="btn btn-sm" onclick="editarOrganizacao(${o.id})">✏️ Editar</button>
+              <button class="btn btn-sm btn-danger" onclick="excluirOrganizacao(${o.id})">🗑️ Excluir</button>
+            </td>
+          </tr>`).join('');
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Erro ao carregar organizações.</td></tr>';
+      }
+    }
+    function novaOrganizacao() {
+      document.getElementById('form-organizacao').reset();
+      document.getElementById('org-id').value = '';
+      document.getElementById('org-limite-pequeno').value = 0;
+      document.getElementById('org-limite-medio').value = 0;
+      document.getElementById('org-limite-grande').value = 0;
+      document.getElementById('modal-organizacao-titulo').textContent = '👥 Nova Organização';
+      abrirModal('modal-organizacao');
+    }
+    function editarOrganizacao(id) {
+      const o = orgsCache.find(x => x.id === id);
+      if (!o) return;
+      document.getElementById('org-id').value = o.id;
+      document.getElementById('org-nome').value = o.nome;
+      document.getElementById('org-role').value = o.role_id;
+      document.getElementById('org-limite-pequeno').value = o.limite_pequeno_dia;
+      document.getElementById('org-limite-medio').value = o.limite_medio_dia;
+      document.getElementById('org-limite-grande').value = o.limite_grande_dia;
+      document.getElementById('modal-organizacao-titulo').textContent = '✏️ Editar — ' + o.nome;
+      abrirModal('modal-organizacao');
+    }
+    async function salvarOrganizacao(e) {
+      e.preventDefault();
+      const id = document.getElementById('org-id').value;
+      const payload = {
+        nome: document.getElementById('org-nome').value.trim(),
+        role_id: document.getElementById('org-role').value.trim(),
+        limite_pequeno_dia: Math.max(0, Math.min(999, Number(document.getElementById('org-limite-pequeno').value) || 0)),
+        limite_medio_dia: Math.max(0, Math.min(999, Number(document.getElementById('org-limite-medio').value) || 0)),
+        limite_grande_dia: Math.max(0, Math.min(999, Number(document.getElementById('org-limite-grande').value) || 0))
+      };
+      try {
+        const res = id
+          ? await apiFetch('/api/organizacoes/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+          : await apiFetch('/api/organizacoes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (res && res.sucesso === false) {
+          showToast(res.motivo || 'Erro ao salvar organização');
+          return;
+        }
+        showToast(id ? 'Organização atualizada com sucesso!' : 'Organização cadastrada com sucesso!');
+        fecharModal('modal-organizacao');
+        carregarOrganizacoes();
+      } catch (err) {
+        showToast('Erro ao salvar organização: ' + (err.message || ''));
+      }
+    }
+    async function excluirOrganizacao(id) {
+      const o = orgsCache.find(x => x.id === id);
+      if (!o) return;
+      if (!confirm(`Excluir a organização "${o.nome}"?\n\nAs solicitações históricas dela serão desvinculadas (mantidas no histórico, sem organização).`)) return;
+      try {
+        const res = await apiFetch('/api/organizacoes/' + id, { method: 'DELETE' });
+        showToast(res && res.sucesso ? 'Organização excluída.' : (res && res.motivo) || 'Erro ao excluir organização.');
+        carregarOrganizacoes();
+      } catch (err) {
+        showToast('Erro ao excluir organização: ' + (err.message || ''));
+      }
     }
 
     function abrirModal(id) { document.getElementById(id).style.display = 'flex'; }

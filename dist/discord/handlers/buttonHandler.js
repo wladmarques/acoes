@@ -6,6 +6,7 @@ const permissions_1 = require("../../utils/permissions");
 const policiaService_1 = require("../../services/policiaService");
 const agendamentoService_1 = require("../../services/agendamentoService");
 const solicitacoesRepository_1 = require("../../database/repositories/solicitacoesRepository");
+const organizacoesRepository_1 = require("../../database/repositories/organizacoesRepository");
 const horariosRepository_1 = require("../../database/repositories/horariosRepository");
 const acoesRepository_1 = require("../../database/repositories/acoesRepository");
 const configRepository_1 = require("../../database/repositories/configRepository");
@@ -155,7 +156,9 @@ class ButtonHandler {
                 else {
                     await interaction.deferReply({ flags: discord_js_1.MessageFlags.Ephemeral });
                 }
-                const resultado = await agendamentoService_1.AgendamentoService.solicitarHorario(horarioId, user.id, await nomesService_1.NomesService.nomeDe(interaction), guild.id);
+                // Identifica a organização do jogador pelo cargo do Discord (uma por jogador)
+                const orgJogador = await organizacoesRepository_1.OrganizacoesRepository.buscarPorRoleIds(member?.roles?.cache ? Array.from(member.roles.cache.keys()) : []);
+                const resultado = await agendamentoService_1.AgendamentoService.solicitarHorario(horarioId, user.id, await nomesService_1.NomesService.nomeDe(interaction), guild.id, orgJogador?.id ?? null);
                 if (!resultado.sucesso) {
                     await interaction.editReply({
                         content: `${constants_1.EMOJIS.AVISO} ${resultado.motivo}`,
