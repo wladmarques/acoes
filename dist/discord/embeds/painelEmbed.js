@@ -43,7 +43,8 @@ class PainelEmbedBuilder {
             `2️⃣ Selecione um horário 🟢 **DISPONÍVEL** e confirme o envio.\n` +
             `3️⃣ A Polícia analisará e notificará você via DM e no canal de avisos.` +
   
-            (somenteHoje ? `\n\n**As ações só podem ser agendadas com pelo menos 1 hora de antecedência.**` : ''))
+            (somenteHoje ? `\n\n**As ações só podem ser marcadas para o dia de hoje.**` : '') +
+            `\n\n**Antecedência mínima:** 🟢 **${config?.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • 🟡 **${config?.antecedencia_medio_minutos ?? 60} min** (Médio) • 🔴 **${config?.antecedencia_grande_minutos ?? 60} min** (Grande)`)
             .setTimestamp()
             .setFooter({ text: 'Sistema de Ações  • VANTUS' });
         

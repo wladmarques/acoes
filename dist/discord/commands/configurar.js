@@ -167,7 +167,8 @@ async function execute(interaction) {
         await configRepository_1.ConfigRepository.atualizarConfig(guild.id, update);
         await gradeService_1.GradeService.sincronizar(guild.id).catch(() => null);
         await painelService_1.PainelService.publicarOuAtualizarPainel(interaction.client, guild.id).catch(() => null);
-        await interaction.editReply({ content: `${constants_1.EMOJIS.SUCESSO} Parâmetros operacionais e limites diários atualizados com sucesso!` });
+        const notaAntecedencia = ant !== null ? '\n⚠️ Obs.: a "antecedência mínima" geral deixou de ser usada no agendamento. A antecedência por porte (Pequeno/Médio/Grande) é configurada no Painel Web.' : '';
+        await interaction.editReply({ content: `${constants_1.EMOJIS.SUCESSO} Parâmetros operacionais e limites diários atualizados com sucesso!${notaAntecedencia}` });
         return;
     }
     if (sub === 'status') {
@@ -194,7 +195,7 @@ async function execute(interaction) {
         }, {
             name: '⏱️ Regras Operacionais',
             value: `• Fuso Horário: \`${cfg.timezone}\`\n` +
-                `• Antecedência Mínima: **${cfg.antecedencia_minima_minutos} minutos**\n` +
+                `• Antecedência Mínima: 🟢 **${cfg.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • 🟡 **${cfg.antecedencia_medio_minutos ?? 60} min** (Médio) • 🔴 **${cfg.antecedencia_grande_minutos ?? 60} min** (Grande)\n` +
                 `• Limite de Agendamento Futuro: **${cfg.max_dias_agendamento} dias**\n` +
                 `• Grade Diária: vagas abertas para **hoje + ${cfg.grade_dias_antecedencia ?? 1} dia(s)**\n` +
                 `• Agendamento: **${Number(cfg.agendamento_somente_hoje ?? 1) === 1 ? 'somente para o dia de hoje' : 'qualquer dia permitido'}**\n` +
@@ -208,7 +209,7 @@ async function execute(interaction) {
                 `• 🌐 Total Geral: **${cfg.max_acoes_total_dia ?? 3} / dia**`,
             inline: false
         })
-            .setFooter({ text: 'Altere os valores usando /configurar cargos, /configurar canais ou /configurar parametros' })
+            .setFooter({ text: 'Altere os valores usando /configurar cargos, /configurar canais, /configurar parametros ou no Painel Web (antecedência por porte)' })
             .setTimestamp();
         await interaction.editReply({ embeds: [embed] });
     }

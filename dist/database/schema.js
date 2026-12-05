@@ -214,6 +214,18 @@ async function initDatabaseSchema(db) {
             await db.exec("ALTER TABLE configuracoes ADD COLUMN agendamento_somente_hoje INTEGER NOT NULL DEFAULT 1;");
             logger_1.logger.info("[MIGRAÇÃO] Coluna 'agendamento_somente_hoje' adicionada à tabela configuracoes.");
         }
+        if (!colsConfig.includes('antecedencia_pequeno_minutos')) {
+            await db.exec("ALTER TABLE configuracoes ADD COLUMN antecedencia_pequeno_minutos INTEGER NOT NULL DEFAULT 30;");
+            logger_1.logger.info("[MIGRAÇÃO] Coluna 'antecedencia_pequeno_minutos' adicionada à tabela configuracoes.");
+        }
+        if (!colsConfig.includes('antecedencia_medio_minutos')) {
+            await db.exec("ALTER TABLE configuracoes ADD COLUMN antecedencia_medio_minutos INTEGER NOT NULL DEFAULT 60;");
+            logger_1.logger.info("[MIGRAÇÃO] Coluna 'antecedencia_medio_minutos' adicionada à tabela configuracoes.");
+        }
+        if (!colsConfig.includes('antecedencia_grande_minutos')) {
+            await db.exec("ALTER TABLE configuracoes ADD COLUMN antecedencia_grande_minutos INTEGER NOT NULL DEFAULT 60;");
+            logger_1.logger.info("[MIGRAÇÃO] Coluna 'antecedencia_grande_minutos' adicionada à tabela configuracoes.");
+        }
         const novasColunasCanais = [
             ['canal_acoes_negadas_id', "TEXT DEFAULT '1562836740429971521'"],
             ['canal_painel_avisos_id', "TEXT DEFAULT '1562836740429971518'"],

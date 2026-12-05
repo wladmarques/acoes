@@ -17,6 +17,9 @@ const CAMPOS_EDITAVEIS = [
     'painel_avisos_msg_id',
     'timezone',
     'antecedencia_minima_minutos',
+    'antecedencia_pequeno_minutos',
+    'antecedencia_medio_minutos',
+    'antecedencia_grande_minutos',
     'max_dias_agendamento',
     'intervalo_min_acoes_minutos',
     'max_acoes_grande_dia',
@@ -41,6 +44,12 @@ class ConfigRepository {
                 return inteiro(valor, 0, 840, 60);
             case 'grade_dias_antecedencia':
                 return inteiro(valor, 0, 14, 1);
+            case 'antecedencia_pequeno_minutos':
+                return inteiro(valor, 0, 1440, 30);
+            case 'antecedencia_medio_minutos':
+                return inteiro(valor, 0, 1440, 60);
+            case 'antecedencia_grande_minutos':
+                return inteiro(valor, 0, 1440, 60);
             default:
                 if (campo.startsWith('canal_') || campo.startsWith('cargo_')) {
                     const id = String(valor ?? '').trim();
@@ -48,6 +57,25 @@ class ConfigRepository {
                 }
                 return valor;
         }
+    }
+    /**
+     * Antecedência mínima (em minutos) para o porte informado, lida da configuração
+     * do servidor. Fonte única da regra "antecedência por porte" — usada tanto na
+     * validação de agendamento quanto na filtragem das vagas oferecidas.
+     * Padrões: PEQUENO = 30, MEDIO = 60, GRANDE = 60.
+     */
+    static antecedenciaParaPorte(config, porte) {
+        if (!config)
+            return porte === 'PEQUENO' ? 30 : 60;
+        const valor = {
+            'PEQUENO': config.antecedencia_pequeno_minutos,
+            'MEDIO': config.antecedencia_medio_minutos,
+            'GRANDE': config.antecedencia_grande_minutos
+        }[porte || 'MEDIO'];
+        const n = Math.trunc(Number(valor));
+        if (Number.isFinite(n) && n >= 0)
+            return n;
+        return porte === 'PEQUENO' ? 30 : 60;
     }
     static async obterConfig(guild_id) {
         const db = await (0, connection_1.getDatabase)();

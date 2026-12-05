@@ -680,8 +680,18 @@
                 <input type="text" id="cfg-timezone" class="form-control" value="America/Belem">
               </div>
               <div class="form-group">
-                <label>Antecedência Mínima (Minutos)</label>
-                <input type="number" id="cfg-antecedencia" class="form-control" value="30">
+                <label>🟢 Pequeno Porte — Antecedência Mínima (Minutos)</label>
+                <input type="number" id="cfg-antecedencia-pequeno" class="form-control" value="30" min="0" max="1440">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>🟡 Médio Porte — Antecedência Mínima (Minutos)</label>
+                <input type="number" id="cfg-antecedencia-medio" class="form-control" value="60" min="0" max="1440">
+              </div>
+              <div class="form-group">
+                <label>🔴 Grande Porte — Antecedência Mínima (Minutos)</label>
+                <input type="number" id="cfg-antecedencia-grande" class="form-control" value="60" min="0" max="1440">
               </div>
             </div>
             <div class="form-row">
@@ -1940,7 +1950,9 @@
         document.getElementById('cfg-ch-painel-avisos').value = cfg.canal_painel_avisos_id || '';
         document.getElementById('cfg-ch-avisos').value = cfg.canal_avisos_policia_id || '';
         document.getElementById('cfg-timezone').value = cfg.timezone || 'America/Belem';
-        document.getElementById('cfg-antecedencia').value = cfg.antecedencia_minima_minutos ?? 30;
+        document.getElementById('cfg-antecedencia-pequeno').value = cfg.antecedencia_pequeno_minutos ?? 30;
+        document.getElementById('cfg-antecedencia-medio').value = cfg.antecedencia_medio_minutos ?? 60;
+        document.getElementById('cfg-antecedencia-grande').value = cfg.antecedencia_grande_minutos ?? 60;
         document.getElementById('cfg-max-dias').value = cfg.max_dias_agendamento ?? 7;
         document.getElementById('cfg-intervalo').value = cfg.intervalo_min_acoes_minutos ?? 15;
         document.getElementById('cfg-grade-dias').value = cfg.grade_dias_antecedencia ?? 1;
@@ -1966,7 +1978,9 @@
         canal_painel_avisos_id: document.getElementById('cfg-ch-painel-avisos').value.trim() || null,
         canal_avisos_policia_id: document.getElementById('cfg-ch-avisos').value.trim() || null,
         timezone: document.getElementById('cfg-timezone').value.trim(),
-        antecedencia_minima_minutos: Number(document.getElementById('cfg-antecedencia').value),
+        antecedencia_pequeno_minutos: Math.max(0, Math.min(1440, Number(document.getElementById('cfg-antecedencia-pequeno').value) || 0)),
+        antecedencia_medio_minutos: Math.max(0, Math.min(1440, Number(document.getElementById('cfg-antecedencia-medio').value) || 0)),
+        antecedencia_grande_minutos: Math.max(0, Math.min(1440, Number(document.getElementById('cfg-antecedencia-grande').value) || 0)),
         max_dias_agendamento: Number(document.getElementById('cfg-max-dias').value),
         intervalo_min_acoes_minutos: Number(document.getElementById('cfg-intervalo').value),
         max_acoes_grande_dia: Number(document.getElementById('cfg-max-grande').value),

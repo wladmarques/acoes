@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HorariosRepository = void 0;
 const connection_1 = require("../connection");
+const configRepository_1 = require("./configRepository");
 const timeUtils_1 = require("../../utils/timeUtils");
 const env_1 = require("../../config/env");
 class HorariosRepository {
@@ -83,15 +84,37 @@ class HorariosRepository {
     static async listarVigentesComAcao(opcoes = {}) {
         const db = await (0, connection_1.getDatabase)();
         const tz = opcoes.timezone || env_1.env.TIMEZONE;
-        const corte = new Date(Date.now() + Math.max(0, opcoes.antecedenciaMinutos ?? 0) * 60000);
-        const dataCorte = timeUtils_1.TimeUtils.hojeNoFuso(tz, corte);
-        const horaCorte = timeUtils_1.TimeUtils.horaAtualNoFuso(tz, corte);
-        const params = [dataCorte, dataCorte, horaCorte];
+        // Antecedência mínima por porte (Pequeno / Médio / Grande). Por compatibilidade,
+        // um valor único legado (antecedenciaMinutos) é aplicado a todos os portes
+        // quando o objeto por porte não for informado.
+        const legado = Math.max(0, opcoes.antecedenciaMinutos ?? 0);
+        const minutosPorPorte = {
+            PEQUENO: Math.max(0, opcoes.antecedenciaPorPorte?.PEQUENO ?? legado),
+            MEDIO: Math.max(0, opcoes.antecedenciaPorPorte?.MEDIO ?? legado),
+            GRANDE: Math.max(0, opcoes.antecedenciaPorPorte?.GRANDE ?? legado)
+        };
+        const cortes = {};
+        for (const porte of Object.keys(minutosPorPorte)) {
+            const corte = new Date(Date.now() + minutosPorPorte[porte] * 60000);
+            cortes[porte] = {
+                data: timeUtils_1.TimeUtils.hojeNoFuso(tz, corte),
+                hora: timeUtils_1.TimeUtils.horaAtualNoFuso(tz, corte)
+            };
+        }
+        const params = [
+            cortes.PEQUENO.data, cortes.PEQUENO.data, cortes.PEQUENO.hora,
+            cortes.MEDIO.data, cortes.MEDIO.data, cortes.MEDIO.hora,
+            cortes.GRANDE.data, cortes.GRANDE.data, cortes.GRANDE.hora
+        ];
         let query = `
       SELECT h.*, a.nome as acao_nome, a.categoria as acao_categoria, a.porte as acao_porte, a.imagem_url as acao_imagem_url
       FROM horarios h
       JOIN acoes a ON a.id = h.acao_id
-      WHERE a.status = 'ATIVA' AND (h.data > ? OR (h.data = ? AND h.hora_inicio >= ?))`;
+      WHERE a.status = 'ATIVA' AND (
+        (COALESCE(a.porte, 'MEDIO') = 'PEQUENO' AND (h.data > ? OR (h.data = ? AND h.hora_inicio >= ?)))
+        OR (COALESCE(a.porte, 'MEDIO') = 'MEDIO' AND (h.data > ? OR (h.data = ? AND h.hora_inicio >= ?)))
+        OR (COALESCE(a.porte, 'MEDIO') = 'GRANDE' AND (h.data > ? OR (h.data = ? AND h.hora_inicio >= ?)))
+      )`;
         if (opcoes.apenasDisponiveis)
             query += ` AND h.status = 'DISPONIVEL'`;
         if (opcoes.somenteHoje) {
@@ -113,7 +136,11 @@ class HorariosRepository {
         return this.listarVigentesComAcao({
             ...opcoes,
             timezone: config.timezone,
-            antecedenciaMinutos: config.antecedencia_minima_minutos,
+            antecedenciaPorPorte: {
+                PEQUENO: configRepository_1.ConfigRepository.antecedenciaParaPorte(config, 'PEQUENO'),
+                MEDIO: configRepository_1.ConfigRepository.antecedenciaParaPorte(config, 'MEDIO'),
+                GRANDE: configRepository_1.ConfigRepository.antecedenciaParaPorte(config, 'GRANDE')
+            },
             somenteHoje: Number(config.agendamento_somente_hoje ?? 1) === 1
         });
     }

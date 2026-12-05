@@ -41,8 +41,9 @@ class AgendamentoService {
                     await db.run('ROLLBACK;');
                     return { sucesso: false, motivo: 'Esta ação foi suspensa ou desativada pela administração.' };
                 }
-                // 3. Validação temporal (antecedência e limite futuro)
-                const validacaoTempo = timeUtils_1.TimeUtils.isHorarioValido(horario.data, horario.hora_inicio, config.antecedencia_minima_minutos, config.max_dias_agendamento, config.timezone);
+                // 3. Validação temporal (antecedência mínima POR PORTE da ação e limite futuro)
+                const antecedenciaAcao = configRepository_1.ConfigRepository.antecedenciaParaPorte(config, acao.porte || 'MEDIO');
+                const validacaoTempo = timeUtils_1.TimeUtils.isHorarioValido(horario.data, horario.hora_inicio, antecedenciaAcao, config.max_dias_agendamento, config.timezone);
                 if (!validacaoTempo.valido) {
                     await db.run('ROLLBACK;');
                     return { sucesso: false, motivo: validacaoTempo.motivo };
