@@ -50,7 +50,9 @@ class PainelEmbedBuilder {
             const n = livresPorPorte[porte];
             return `${emoji} ${nome}: ${n > 0 ? `✅ ${n} ${n === 1 ? 'vaga livre' : 'vagas livres'}` : '❌ sem vagas'}`;
         };
-        const quadroVagas = `\n\n📊 **Vagas abertas no momento:**\n${linhaVaga('PEQUENO')}\n${linhaVaga('MEDIO')}\n${linhaVaga('GRANDE')}`;
+        // Separador visual discreto (estilo ticket VANTUS)
+        const SEPARADOR = '──────────────────────────';
+        const quadroVagas = `${linhaVaga('PEQUENO')}\n${linhaVaga('MEDIO')}\n${linhaVaga('GRANDE')}`;
         // Janela de marcação (mesma regra da Grade Diária): grade_dias_antecedencia =
         // quantos dias APÓS hoje a grade abre (0 = só hoje; 1 = hoje e amanhã), limitada
         // pelo teto de dias no futuro. Exibida para o jogador no painel público.
@@ -64,21 +66,27 @@ class PainelEmbedBuilder {
             linhaJanela = `**Você pode marcar para hoje e amanhã (janela de 2 dias).**`;
         else
             linhaJanela = `**Você pode marcar para os próximos ${diasJanela} dias (incluindo hoje).**`;
+        // Identidade visual VANTUS: borda lateral vermelha + tipografia em camadas
+        // (texto e informações idênticos ao painel anterior — só a apresentação mudou)
+        const descricaoPainel = [
+            `Consulte as regras de cada ação.`,
+            SEPARADOR,
+            `📌 **Como Agendar:**`,
+            `1️⃣ Escolha a ação no menu.`,
+            `2️⃣ Selecione um horário 🟢 **DISPONÍVEL** e confirme o envio.`,
+            `3️⃣ A Polícia analisará e notificará você via DM e no canal de avisos.`,
+            ...(linhaJanela ? ['', linhaJanela] : []),
+            SEPARADOR,
+            `⏰ **Antecedência mínima:** 🟢 **${config?.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • 🟡 **${config?.antecedencia_medio_minutos ?? 60} min** (Médio) • 🔴 **${config?.antecedencia_grande_minutos ?? 60} min** (Grande)`,
+            ...(marcacaoAtiva ? [] : [`🚫 **AGENDAMENTOS PAUSADOS** — não é possível marcar ações no momento. O painel segue aberto para consulta.`]),
+            SEPARADOR,
+            `📊 **Vagas abertas no momento:**`,
+            quadroVagas
+        ].join('\n');
         const embed = new discord_js_1.EmbedBuilder()
-            .setColor(constants_1.CORES.PADRAO)
+            .setColor(0xEF4444)
             .setTitle(`Painel de Ações — VANTUS`)
-            .setDescription(
-            `Consulte as regras de cada ação.\n\n` +
-            
-            `**Como Agendar:**\n` +
-            `1️⃣ Escolha a ação no menu.\n` +
-            `2️⃣ Selecione um horário 🟢 **DISPONÍVEL** e confirme o envio.\n` +
-            `3️⃣ A Polícia analisará e notificará você via DM e no canal de avisos.` +
-  
-            (linhaJanela ? `\n\n${linhaJanela}` : '') +
-            `\n\n**Antecedência mínima:** 🟢 **${config?.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • 🟡 **${config?.antecedencia_medio_minutos ?? 60} min** (Médio) • 🔴 **${config?.antecedencia_grande_minutos ?? 60} min** (Grande)` +
-            (marcacaoAtiva ? '' : '\n\n🚫 **AGENDAMENTOS PAUSADOS** — não é possível marcar ações no momento. O painel segue aberto para consulta.') +
-            quadroVagas)
+            .setDescription(descricaoPainel)
             .setTimestamp()
             .setFooter({ text: 'Sistema de Ações  • VANTUS' });
         
@@ -141,8 +149,8 @@ class PainelEmbedBuilder {
             .setDisabled(!marcacaoAtiva), new discord_js_1.ButtonBuilder()
             .setCustomId('painel_horarios_livres')
             .setLabel('Vagas Livres')
-            .setEmoji('🕒')
-            .setStyle(discord_js_1.ButtonStyle.Primary)
+            .setEmoji('⏰')
+            .setStyle(discord_js_1.ButtonStyle.Secondary)
             .setDisabled(!marcacaoAtiva));
         components.push(filtrosRow);
         // Linha 2 de Botões: Minhas Solicitações e Atualizar
@@ -154,7 +162,7 @@ class PainelEmbedBuilder {
             .setCustomId('painel_atualizar')
             .setLabel('Atualizar Painel')
             .setEmoji('🔄')
-            .setStyle(discord_js_1.ButtonStyle.Success));
+            .setStyle(discord_js_1.ButtonStyle.Secondary));
         components.push(botoesRow);
         return { embed, components };
     }
