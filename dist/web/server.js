@@ -662,6 +662,11 @@ function createWebServer() {
     app.post('/api/config', authMiddleware, async (req, res) => {
         try {
             const cfg = await configRepository_1.ConfigRepository.atualizarConfig(env_1.env.DISCORD_GUILD_ID, req.body);
+            // Trilha de auditoria: exatamente quais canais/cargos o painel gravou
+            const camposCanais = Object.entries(req.body || {})
+                .filter(([k]) => k.startsWith('canal_') || k.startsWith('cargo_'))
+                .map(([k, v]) => `${k}=${v === null || v === undefined || String(v).trim() === '' ? '∅' : v}`);
+            logger_1.logger.info(`[PAINEL WEB] Config salva → ${camposCanais.join(' | ') || 'sem campos canal/cargo no payload'}`);
             // A janela de dias da grade pode ter mudado
             await gradeService_1.GradeService.sincronizar(env_1.env.DISCORD_GUILD_ID).catch(() => null);
             atualizarPainelDiscord();
