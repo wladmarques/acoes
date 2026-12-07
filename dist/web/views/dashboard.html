@@ -706,7 +706,7 @@
                 <input type="text" id="cfg-ch-decisoes-policia" class="form-control" placeholder="Ex.: 1579588738244280400">
                 <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-decisoes-policia" onclick="testarCanal('cfg-ch-decisoes-policia')" title="Testar se o bot consegue postar neste canal">🔎</button>
               </div>
-                <small style="color: var(--text-muted);">O anúncio é duplicado neste canal (opcional).</small>
+                <small id="hint-aprov-policia" style="color: var(--text-muted);">O anúncio é duplicado neste canal (opcional).</small>
               </div>
             </div>
             <div class="form-row">
@@ -740,7 +740,7 @@
                 <input type="text" id="cfg-ch-negadas-policia" class="form-control" placeholder="Ex.: 1579588783395836190">
                 <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-negadas-policia" onclick="testarCanal('cfg-ch-negadas-policia')" title="Testar se o bot consegue postar neste canal">🔎</button>
               </div>
-                <small style="color: var(--text-muted);">O aviso é duplicado neste canal (opcional).</small>
+                <small id="hint-neg-policia" style="color: var(--text-muted);">O aviso é duplicado neste canal (opcional).</small>
               </div>
             </div>
             <div class="form-row">
@@ -2511,7 +2511,25 @@
         document.getElementById('cfg-max-grande').value = cfg.max_acoes_grande_dia ?? 1;
         document.getElementById('cfg-max-medio').value = cfg.max_acoes_medio_dia ?? 2;
         document.getElementById('cfg-max-total').value = cfg.max_acoes_total_dia ?? 3;
+        atualizarHintsDuplo(cfg);
       } catch {}
+    }
+    function atualizarHintsDuplo(cfg) {
+      const par = [
+        ['hint-aprov-policia', cfg.canal_notificacoes_decisoes_guild_policia_id, 'anúncio de APROVADAS'],
+        ['hint-neg-policia', cfg.canal_acoes_negadas_guild_policia_id, 'aviso de NEGADAS'],
+      ];
+      for (const [idEl, valor, nome] of par) {
+        const el = document.getElementById(idEl);
+        if (!el) continue;
+        if (valor) {
+          el.textContent = `Duplo anúncio ATIVO → o ${nome} também sai em #${valor}`;
+          el.style.color = 'var(--success)';
+        } else {
+          el.textContent = `Duplo anúncio INATIVO — o ${nome} sai apenas no servidor principal`;
+          el.style.color = 'var(--danger)';
+        }
+      }
     }
 
     async function testarCanal(inputId) {
@@ -2565,16 +2583,23 @@
         agendamento_somente_hoje: document.getElementById('cfg-somente-hoje').checked ? 1 : 0
       };
 
-      const res = await apiFetch('/api/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (res.sucesso) {
-        showToast('Configurações atualizadas com sucesso!');
-        carregarGrade();
-        carregarHorarios();
-        carregarStats();
+      try {
+        const res = await apiFetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.sucesso) {
+          showToast('✅ Configurações salvas no banco!');
+          carregarConfig(); // sincroniza os campos com o que foi gravado de fato
+          carregarGrade();
+          carregarHorarios();
+          carregarStats();
+        } else {
+          showToast('❌ Falha ao salvar: ' + (res.motivo || 'erro desconhecido. Tente novamente.'), true);
+        }
+      } catch (e) {
+        showToast('❌ Erro ao salvar (bot reiniciando? aguarde alguns segundos e tente de novo): ' + (e && e.message ? e.message : e), true);
       }
     });
 
