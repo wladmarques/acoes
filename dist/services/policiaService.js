@@ -107,6 +107,7 @@ class PoliciaService {
                             .map(c => String(c || '').trim())
                             .filter(c => c !== '')
                             .filter((c, i, arr) => arr.indexOf(c) === i);
+                        logger_1.logger.info(`[POLICIA] Solicitação #${dto.solicitacao_id} aprovada → canais de anúncio: [${canaisAprovadas.join(', ') || 'nenhum'}] (principal=${config.canal_notificacoes_decisoes_id || 'vazio'} | polícia=${config.canal_notificacoes_decisoes_guild_policia_id || 'vazio'})`);
                         for (const canalId of canaisAprovadas) {
                             await notificacoesRepository_1.NotificacoesRepository.enfileirar('APROVACAO', 'CANAL', canalId, {
                                 solicitacao: solCompleta,
@@ -165,6 +166,7 @@ class PoliciaService {
                             .map(c => String(c || '').trim())
                             .filter(c => c !== '')
                             .filter((c, i, arr) => arr.indexOf(c) === i);
+                        logger_1.logger.info(`[POLICIA] Solicitação #${dto.solicitacao_id} rejeitada → canais de aviso: [${canaisNegadas.join(', ') || 'nenhum'}] (principal=${config.canal_acoes_negadas_id || 'vazio'} | polícia=${config.canal_acoes_negadas_guild_policia_id || 'vazio'})`);
                         for (const canalId of canaisNegadas) {
                             await notificacoesRepository_1.NotificacoesRepository.enfileirar('REJEICAO', 'CANAL', canalId, {
                                 solicitacao: solCompleta,
