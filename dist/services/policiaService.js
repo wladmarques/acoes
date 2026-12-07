@@ -100,12 +100,19 @@ class PoliciaService {
                         justificativa: 'Aprovada pela Polícia'
                     });
                     const solCompleta = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(dto.solicitacao_id);
-                    // Notificação de aprovação no canal de decisões
-                    if (config.canal_notificacoes_decisoes_id && solCompleta) {
-                        await notificacoesRepository_1.NotificacoesRepository.enfileirar('APROVACAO', 'CANAL', config.canal_notificacoes_decisoes_id, {
-                            solicitacao: solCompleta,
-                            policial_tag: dto.policial_tag
-                        }, dto.solicitacao_id, `aprovacao_canal_${dto.solicitacao_id}`);
+                    // Notificação de aprovação: anúncio duplicado no canal do servidor
+                    // principal e no canal do Discord da Polícia (se configurados)
+                    if (solCompleta) {
+                        const canaisAprovadas = [config.canal_notificacoes_decisoes_id, config.canal_notificacoes_decisoes_guild_policia_id]
+                            .map(c => String(c || '').trim())
+                            .filter(c => c !== '')
+                            .filter((c, i, arr) => arr.indexOf(c) === i);
+                        for (const canalId of canaisAprovadas) {
+                            await notificacoesRepository_1.NotificacoesRepository.enfileirar('APROVACAO', 'CANAL', canalId, {
+                                solicitacao: solCompleta,
+                                policial_tag: dto.policial_tag
+                            }, dto.solicitacao_id, `aprovacao_canal_${canalId}_${dto.solicitacao_id}`);
+                        }
                     }
                     // Notificação privada (DM) ao jogador
                     await notificacoesRepository_1.NotificacoesRepository.enfileirar('DM_JOGADOR', 'USUARIO', sol.jogador_id, {
@@ -151,13 +158,20 @@ class PoliciaService {
                         justificativa: motivoRejeicao
                     });
                     const solCompleta = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(dto.solicitacao_id);
-                    // Anúncio da ação NEGADA no canal configurado, marcando o jogador
-                    if (config.canal_acoes_negadas_id && solCompleta) {
-                        await notificacoesRepository_1.NotificacoesRepository.enfileirar('REJEICAO', 'CANAL', config.canal_acoes_negadas_id, {
-                            solicitacao: solCompleta,
-                            policial_tag: dto.policial_tag,
-                            motivo: motivoRejeicao
-                        }, dto.solicitacao_id, `rejeicao_canal_${dto.solicitacao_id}`);
+                    // Anúncio da ação NEGADA: duplicado no canal do servidor principal e
+                    // no canal do Discord da Polícia (se configurados), marcando o jogador
+                    if (solCompleta) {
+                        const canaisNegadas = [config.canal_acoes_negadas_id, config.canal_acoes_negadas_guild_policia_id]
+                            .map(c => String(c || '').trim())
+                            .filter(c => c !== '')
+                            .filter((c, i, arr) => arr.indexOf(c) === i);
+                        for (const canalId of canaisNegadas) {
+                            await notificacoesRepository_1.NotificacoesRepository.enfileirar('REJEICAO', 'CANAL', canalId, {
+                                solicitacao: solCompleta,
+                                policial_tag: dto.policial_tag,
+                                motivo: motivoRejeicao
+                            }, dto.solicitacao_id, `rejeicao_canal_${canalId}_${dto.solicitacao_id}`);
+                        }
                     }
                     // Notificação de Horário Livre Novamente
                     if (config.canal_horarios_livres_id && solCompleta) {
