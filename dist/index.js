@@ -33,6 +33,19 @@ async function bootstrap() {
         await (0, schema_1.initDatabaseSchema)(db);
         const integridade = await (0, schema_1.checkDatabaseIntegrity)(db);
         logger_1.logger.info(`[INIT] Integridade do SQLite: ${integridade.ok ? 'SAUDÁVEL (OK)' : integridade.message}`);
+        // 3.2. Configuração de 2 Discord (Polícia + cidade): alerta explícito se mal configurada
+        if (env_1.env.DISCORD_GUILD_POLICIA_ID === env_1.env.DISCORD_GUILD_ID) {
+            logger_1.logger.warn('================================================================');
+            logger_1.logger.warn('[ENV] ⚠️ DISCORD_GUILD_POLICIA_ID não configurada (ou igual à guild principal)!');
+            logger_1.logger.warn('[ENV] O bot não reconhece o Discord da Polícia: decisões feitas lá leem uma linha de');
+            logger_1.logger.warn('[ENV] configuração DIFERENTE da que o Painel Web usa (o duplo anúncio de aprovadas/negadas não funciona).');
+            logger_1.logger.warn('[ENV] Correção: defina DISCORD_GUILD_POLICIA_ID=<ID do servidor da Polícia> na Square Cloud e faça novo deploy.');
+            logger_1.logger.warn('================================================================');
+        }
+        const linhasConfig = await db.all('SELECT guild_id FROM configuracoes');
+        if (linhasConfig.length > 1) {
+            logger_1.logger.warn(`[CONFIG] ⚠️ ${linhasConfig.length} linhas de configuração encontradas (esperada apenas a da guild principal): ${linhasConfig.map(l => l.guild_id).join(', ')}. Linhas extras costumam nascer de um período com DISCORD_GUILD_POLICIA_ID ausente.`);
+        }
         // 3.1. Grade diária: abre as vagas do dia automaticamente e limpa as vencidas
         gradeService_1.GradeService.iniciar();
         // 4. Inicia o Painel Web Administrativo se habilitado
