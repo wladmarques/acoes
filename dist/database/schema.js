@@ -235,6 +235,10 @@ async function initDatabaseSchema(db) {
             await db.exec("ALTER TABLE configuracoes ADD COLUMN marcar_acoes_no_discord INTEGER NOT NULL DEFAULT 1;");
             logger_1.logger.info("[MIGRAÇÃO] Coluna 'marcar_acoes_no_discord' adicionada à tabela configuracoes.");
         }
+        if (!colsConfig.includes('cargo_policia_guild_policia_id')) {
+            await db.exec("ALTER TABLE configuracoes ADD COLUMN cargo_policia_guild_policia_id TEXT;");
+            logger_1.logger.info("[MIGRAÇÃO] Coluna 'cargo_policia_guild_policia_id' adicionada à tabela configuracoes.");
+        }
         if (!colsConfig.includes('antecedencia_pequeno_minutos')) {
             await db.exec("ALTER TABLE configuracoes ADD COLUMN antecedencia_pequeno_minutos INTEGER NOT NULL DEFAULT 30;");
             logger_1.logger.info("[MIGRAÇÃO] Coluna 'antecedencia_pequeno_minutos' adicionada à tabela configuracoes.");

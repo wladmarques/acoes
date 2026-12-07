@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.PermissionUtils = void 0;
 const discord_js_1 = require("discord.js");
 const configRepository_1 = require("../database/repositories/configRepository");
+const env_1 = require("../config/env");
 class PermissionUtils {
     static async isAdmin(member, guildId) {
         if (!member)
@@ -30,6 +31,12 @@ class PermissionUtils {
             return true;
         }
         if (config.cargo_policia_id && member.roles.cache.has(config.cargo_policia_id)) {
+            return true;
+        }
+        // Interação vinda do Discord da Polícia: aceita o cargo específico daquele servidor
+        if (guildId === env_1.env.DISCORD_GUILD_POLICIA_ID
+            && config.cargo_policia_guild_policia_id
+            && member.roles.cache.has(config.cargo_policia_guild_policia_id)) {
             return true;
         }
         return false;

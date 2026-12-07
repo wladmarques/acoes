@@ -633,6 +633,12 @@
               <div class="form-group">
                 <label>Cargo da Polícia Militar (ID)</label>
                 <input type="text" id="cfg-policia-role" class="form-control" placeholder="Ex: 888888888888888888">
+                <small style="color: var(--text-muted);">Cargo no Discord principal (cidade).</small>
+              </div>
+              <div class="form-group">
+                <label>Cargo de Policial no Discord da Polícia (ID)</label>
+                <input type="text" id="cfg-policia-guild-role" class="form-control" placeholder="Ex: 888888888888888888">
+                <small style="color: var(--text-muted);">Autoriza aceitar/recusar quando o policial clica dentro do Discord da Polícia.</small>
               </div>
               <div class="form-group">
                 <label>Cargo de Administrador (ID)</label>
@@ -2343,6 +2349,7 @@
       try {
         const cfg = await apiFetch('/api/config');
         document.getElementById('cfg-policia-role').value = cfg.cargo_policia_id || '';
+        document.getElementById('cfg-policia-guild-role').value = cfg.cargo_policia_guild_policia_id || '';
         document.getElementById('cfg-admin-role').value = cfg.cargo_admin_id || '';
         document.getElementById('cfg-ch-painel').value = cfg.canal_painel_publico_id || '';
         document.getElementById('cfg-ch-policia').value = cfg.canal_solicitacoes_policia_id || '';
@@ -2371,6 +2378,7 @@
       e.preventDefault();
       const payload = {
         cargo_policia_id: document.getElementById('cfg-policia-role').value.trim() || null,
+        cargo_policia_guild_policia_id: document.getElementById('cfg-policia-guild-role').value.trim() || null,
         cargo_admin_id: document.getElementById('cfg-admin-role').value.trim() || null,
         canal_painel_publico_id: document.getElementById('cfg-ch-painel').value.trim() || null,
         canal_solicitacoes_policia_id: document.getElementById('cfg-ch-policia').value.trim() || null,
