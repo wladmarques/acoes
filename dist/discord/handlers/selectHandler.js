@@ -24,19 +24,36 @@ class SelectHandler {
                 }
                 const cfgAcao = await configRepository_1.ConfigRepository.obterConfig(interaction.guildId || '');
                 const horarios = await horariosRepository_1.HorariosRepository.listarParaJogadores(cfgAcao, { acaoId });
-                const embed = acaoEmbed_1.AcaoEmbedBuilder.buildDetalhes(acao, horarios);
+                const embed = acaoEmbed_1.AcaoEmbedBuilder.buildDetalhes(acao, horarios, cfgAcao?.timezone);
                 // Filtra horários que estejam disponíveis para agendamento
                 const horariosDisponiveis = horarios.filter(h => h.status === 'DISPONIVEL');
                 const components = [];
                 if (horariosDisponiveis.length > 0) {
+                    // Menu agrupado por dia (Hoje / Amanhã / qua 09/12), com teto por dia
+                    // para nenhum dia ser cortado quando a janela de marcação tem +1 dia.
+                    const MAX_OPCOES_POR_DIA = 12;
+                    const porDia = new Map();
+                    for (const h of horariosDisponiveis) {
+                        if (!porDia.has(h.data))
+                            porDia.set(h.data, []);
+                        porDia.get(h.data).push(h);
+                    }
+                    const opcoesHorario = [];
+                    for (const [data, listaDia] of porDia) {
+                        const rotuloDia = acaoEmbed_1.AcaoEmbedBuilder.rotuloDiaRelativo(data, cfgAcao?.timezone)
+                            || acaoEmbed_1.AcaoEmbedBuilder.rotuloDiaCompleto(data);
+                        for (const h of listaDia.slice(0, MAX_OPCOES_POR_DIA)) {
+                            opcoesHorario.push(new discord_js_1.StringSelectMenuOptionBuilder()
+                                .setLabel(`${h.hora_inicio} — ${rotuloDia}`)
+                                .setDescription(`${timeUtils_1.TimeUtils.formatDatePtBr(h.data)} • ${h.duracao} min`)
+                                .setValue(String(h.id))
+                                .setEmoji('⏰'));
+                        }
+                    }
                     const menuHorarios = new discord_js_1.StringSelectMenuBuilder()
                         .setCustomId('painel_selecionar_horario')
                         .setPlaceholder('👉 Selecione a data e horário desejado...')
-                        .addOptions(horariosDisponiveis.slice(0, 25).map(h => new discord_js_1.StringSelectMenuOptionBuilder()
-                        .setLabel(`📅 ${timeUtils_1.TimeUtils.formatDatePtBr(h.data)} às 🕒 ${h.hora_inicio}`)
-                        .setDescription(`Duração: ${h.duracao} min | Status: Disponível`)
-                        .setValue(String(h.id))
-                        .setEmoji('⏰')));
+                        .addOptions(opcoesHorario.slice(0, 25));
                     components.push(new discord_js_1.ActionRowBuilder().addComponents(menuHorarios));
                 }
                 else {
