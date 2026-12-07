@@ -6,6 +6,7 @@ const env_1 = require("../../config/env");
 const CAMPOS_EDITAVEIS = [
     'cargo_policia_id',
     'cargo_admin_id',
+    'cargo_policia_guild_policia_id',
     'canal_painel_publico_id',
     'canal_solicitacoes_policia_id',
     'canal_notificacoes_decisoes_id',
@@ -32,6 +33,17 @@ const CAMPOS_EDITAVEIS = [
     'painel_publico_msg_id'
 ];
 class ConfigRepository {
+    /**
+     * Guild efetiva para configuração: interações vindas do Discord da Polícia
+     * (DISCORD_GUILD_POLICIA_ID) usam a linha de config principal (guild da cidade).
+     * Sem a variável configurada, o comportamento é idêntico ao original.
+     */
+    static guildEfetiva(guild_id) {
+        if (guild_id && env_1.env.DISCORD_GUILD_POLICIA_ID && guild_id === env_1.env.DISCORD_GUILD_POLICIA_ID
+            && env_1.env.DISCORD_GUILD_ID)
+            return env_1.env.DISCORD_GUILD_ID;
+        return guild_id;
+    }
     /** Garante faixas válidas para campos numéricos sensíveis. */
     static normalizar(campo, valor) {
         const inteiro = (v, min, max, padrao) => {
@@ -82,7 +94,8 @@ class ConfigRepository {
     }
     static async obterConfig(guild_id) {
         const db = await (0, connection_1.getDatabase)();
-        let config = await db.get('SELECT * FROM configuracoes WHERE guild_id = ?', [guild_id]);
+        const gid = this.guildEfetiva(guild_id);
+        let config = await db.get('SELECT * FROM configuracoes WHERE guild_id = ?', [gid]);
         if (!config) {
             // Cria configuração inicial com os valores do .env
             await db.run(`INSERT INTO configuracoes (
@@ -94,7 +107,7 @@ class ConfigRepository {
           max_acoes_grande_dia, max_acoes_medio_dia, max_acoes_total_dia,
           painel_publico_msg_id
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 2, 3, NULL)`, [
-                guild_id,
+                gid,
                 env_1.env.POLICIA_ROLE_ID || null,
                 env_1.env.ADMIN_ROLE_ID || null,
                 env_1.env.CANAL_PAINEL_PUBLICO_ID || null,
@@ -107,13 +120,14 @@ class ConfigRepository {
                 env_1.env.MAX_DIAS_AGENDAMENTO || 7,
                 env_1.env.INTERVALO_MIN_ACOES_MINUTOS || 15
             ]);
-            config = (await db.get('SELECT * FROM configuracoes WHERE guild_id = ?', [guild_id]));
+            config = (await db.get('SELECT * FROM configuracoes WHERE guild_id = ?', [gid]));
         }
         return config;
     }
     static async atualizarConfig(guild_id, campos) {
         const db = await (0, connection_1.getDatabase)();
-        await this.obterConfig(guild_id); // Garante que a linha existe
+        const gid = this.guildEfetiva(guild_id);
+        await this.obterConfig(gid); // Garante que a linha existe
         // Somente colunas conhecidas podem ser alteradas (evita injeção via nomes de campos)
         const chaves = Object.keys(campos).filter(k => CAMPOS_EDITAVEIS.includes(k));
         if (chaves.length === 0) {
@@ -121,9 +135,9 @@ class ConfigRepository {
         }
         const setClauses = chaves.map(k => `${k} = ?`).join(', ');
         const valores = chaves.map(k => ConfigRepository.normalizar(k, campos[k]));
-        valores.push(guild_id);
+        valores.push(gid);
         await db.run(`UPDATE configuracoes SET ${setClauses} WHERE guild_id = ?`, valores);
-        return this.obterConfig(guild_id);
+        return this.obterConfig(gid);
     }
 }
 exports.ConfigRepository = ConfigRepository;
