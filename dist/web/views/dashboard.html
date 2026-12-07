@@ -629,10 +629,11 @@
 
       <!-- ABA 5: CONFIGURAÇÕES -->
       <section id="tab-notificacoes" class="tab-pane">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
           <p style="color: var(--text-muted);">Últimos envios do bot (canais e DMs). Itens com status <strong style="color: var(--danger);">FALHOU</strong> mostram o erro e podem ser reenviados.</p>
           <button type="button" class="btn btn-secondary btn-sm" onclick="carregarNotificacoes()">🔄 Atualizar</button>
         </div>
+        <div id="fila-banner-duplo" style="display: none; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px;"></div>
         <div class="table-container">
           <table>
             <thead>
@@ -1465,6 +1466,16 @@
     async function carregarNotificacoes() {
       const tbody = document.getElementById('t-notificacoes');
       try {
+        const cfg = await apiFetch('/api/config').catch(() => null);
+        atualizarHintsDuplo(cfg || {});
+        const banner = document.getElementById('fila-banner-duplo');
+        if (banner && cfg) {
+          const item = (rot, val) => val
+            ? `<span style="color: var(--success);">🟢 ATIVO</span> → <code>#${val}</code>`
+            : `<span style="color: var(--danger);">🔴 INATIVO</span> (campo vazio — preencha em ⚙️ Configurações)`;
+          banner.innerHTML = `🔀 <strong>Duplo anúncio por servidor</strong> — Aprovadas: ${item('a', cfg.canal_notificacoes_decisoes_guild_policia_id)} &nbsp;·&nbsp; Negadas: ${item('n', cfg.canal_acoes_negadas_guild_policia_id)}`;
+          banner.style.display = 'block';
+        }
         const lista = await apiFetch('/api/notificacoes?limite=30');
         const itens = Array.isArray(lista) ? lista : [];
         if (itens.length === 0) {
