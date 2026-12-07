@@ -8,6 +8,8 @@ const constants_1 = require("../config/constants");
 const timeUtils_1 = require("../utils/timeUtils");
 const logger_1 = require("../utils/logger");
 const ocorrenciaDiscord_1 = require("../discord/ocorrenciaDiscord");
+const configRepository_1 = require("../database/repositories/configRepository");
+const env_1 = require("../config/env");
 class NotificacaoWorker {
     static timer = null;
     static isRunning = false;
@@ -71,6 +73,17 @@ class NotificacaoWorker {
                         await notificacoesRepository_1.NotificacoesRepository.registrarFalha(item.id, 'Canal não encontrado ou sem permissão de texto.', 120);
                         continue;
                     }
+                    // Cargo da Polícia a mencionar: canal do 2º servidor (Discord da Polícia)
+                    // usa o cargo daquele servidor; canal principal usa o cargo principal.
+                    // (Cargo inexistente/ausente → envio sem menção, nada quebra.)
+                    const cfgAvisos = await configRepository_1.ConfigRepository.obterConfig(env_1.env.DISCORD_GUILD_ID);
+                    const noServidorPolicia = !!(channel.guild && channel.guild.id === env_1.env.DISCORD_GUILD_POLICIA_ID);
+                    const cargoMenciona = noServidorPolicia
+                        ? (cfgAvisos.cargo_policia_guild_policia_id || cfgAvisos.cargo_policia_id || '')
+                        : (cfgAvisos.cargo_policia_id || '');
+                    const mencaoCargo = cargoMenciona
+                        ? { content: `<@&${cargoMenciona}>`, allowedMentions: { roles: [cargoMenciona] } }
+                        : {};
                     if (item.tipo === 'SOLICITACAO_POLICIA') {
                         const sol = payload.solicitacao;
                         const embed = new discord_js_1.EmbedBuilder()
@@ -96,7 +109,8 @@ class NotificacaoWorker {
                             .setLabel('Ver Detalhes')
                             .setEmoji('📜')
                             .setStyle(discord_js_1.ButtonStyle.Secondary));
-                        const msg = await channel.send({ embeds: [embed], components: [row] });
+                        // Marca o cargo da Polícia para alertar a guarnição da nova solicitação
+                        const msg = await channel.send({ ...mencaoCargo, embeds: [embed], components: [row] });
                         await solicitacoesRepository_1.SolicitacoesRepository.atualizarMensagemPoliciaId(sol.id, msg.id);
                         await notificacoesRepository_1.NotificacoesRepository.marcarEnviada(item.id);
                     }
@@ -143,13 +157,7 @@ class NotificacaoWorker {
                             `*O horário já pode ser solicitado por outro jogador no painel de ações públicas.*`)
                             .setTimestamp();
                       
-                        await channel.send({
-                            content: '<@&1562836739276542058>',
-                            embeds: [embed],
-                            allowedMentions: {
-                                roles: ['1562836739276542058']
-                            }
-                        });
+                        await channel.send({ ...mencaoCargo, embeds: [embed] });
                         await notificacoesRepository_1.NotificacoesRepository.marcarEnviada(item.id);
                     }
                     else if (item.tipo === 'LOG_ADMIN') {
