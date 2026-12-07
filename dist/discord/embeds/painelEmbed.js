@@ -51,6 +51,19 @@ class PainelEmbedBuilder {
             return `${emoji} ${nome}: ${n > 0 ? `✅ ${n} ${n === 1 ? 'vaga livre' : 'vagas livres'}` : '❌ sem vagas'}`;
         };
         const quadroVagas = `\n\n📊 **Vagas abertas no momento:**\n${linhaVaga('PEQUENO')}\n${linhaVaga('MEDIO')}\n${linhaVaga('GRANDE')}`;
+        // Janela de marcação (mesma regra da Grade Diária): grade_dias_antecedencia =
+        // quantos dias APÓS hoje a grade abre (0 = só hoje; 1 = hoje e amanhã), limitada
+        // pelo teto de dias no futuro. Exibida para o jogador no painel público.
+        const maxDiasJanela = Math.max(0, Number(config?.max_dias_agendamento ?? 7));
+        const diasAbertos = Math.min(Math.max(0, Number(config?.grade_dias_antecedencia ?? 1)), maxDiasJanela, 14);
+        const diasJanela = diasAbertos + 1;
+        let linhaJanela = '';
+        if (somenteHoje || diasAbertos <= 0)
+            linhaJanela = `**As ações só podem ser marcadas para o dia de hoje.**`;
+        else if (diasJanela === 2)
+            linhaJanela = `**Você pode marcar para hoje e amanhã (janela de 2 dias).**`;
+        else
+            linhaJanela = `**Você pode marcar para os próximos ${diasJanela} dias (incluindo hoje).**`;
         const embed = new discord_js_1.EmbedBuilder()
             .setColor(constants_1.CORES.PADRAO)
             .setTitle(`Painel de Ações — VANTUS`)
@@ -62,7 +75,7 @@ class PainelEmbedBuilder {
             `2️⃣ Selecione um horário 🟢 **DISPONÍVEL** e confirme o envio.\n` +
             `3️⃣ A Polícia analisará e notificará você via DM e no canal de avisos.` +
   
-            (somenteHoje ? `\n\n**As ações só podem ser marcadas para o dia de hoje.**` : '') +
+            (linhaJanela ? `\n\n${linhaJanela}` : '') +
             `\n\n**Antecedência mínima:** 🟢 **${config?.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • 🟡 **${config?.antecedencia_medio_minutos ?? 60} min** (Médio) • 🔴 **${config?.antecedencia_grande_minutos ?? 60} min** (Grande)` +
             (marcacaoAtiva ? '' : '\n\n🚫 **AGENDAMENTOS PAUSADOS** — não é possível marcar ações no momento. O painel segue aberto para consulta.') +
             quadroVagas)

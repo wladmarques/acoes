@@ -5,7 +5,21 @@ const discord_js_1 = require("discord.js");
 const constants_1 = require("../../config/constants");
 const timeUtils_1 = require("../../utils/timeUtils");
 class AcaoEmbedBuilder {
-    static buildDetalhes(acao, horarios = []) {
+    /** Rótulo relativo do dia no fuso da cidade: 'Hoje', 'Amanhã' ou null (usar rotuloDiaCompleto). */
+    static rotuloDiaRelativo(dataStr, timezone) {
+        const hoje = timeUtils_1.TimeUtils.hojeNoFuso(timezone);
+        if (dataStr === hoje)
+            return 'Hoje';
+        if (dataStr === timeUtils_1.TimeUtils.somarDias(hoje, 1))
+            return 'Amanhã';
+        return null;
+    }
+    /** Ex.: 'seg 07/12' — dia da semana abreviado + dia/mês (data YYYY-MM-DD). */
+    static rotuloDiaCompleto(dataStr) {
+        const DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+        return `${DIAS_SEMANA[timeUtils_1.TimeUtils.diaDaSemana(dataStr)]} ${timeUtils_1.TimeUtils.formatDatePtBr(dataStr).slice(0, 5)}`;
+    }
+    static buildDetalhes(acao, horarios = [], timezone) {
         let regras;
         try {
             regras = JSON.parse(acao.regras);
@@ -68,15 +82,32 @@ class AcaoEmbedBuilder {
             inline: false
         });
         if (horarios.length > 0) {
-            const listaHorarios = horarios.slice(0, 15).map(h => {
-                const statusTxt = constants_1.STATUS_TEXTO[h.status] || h.status;
-                return `• 📅 **${timeUtils_1.TimeUtils.formatDatePtBr(h.data)}** às 🕒 **${h.hora_inicio}** — ${statusTxt}`;
-            }).join('\n');
-            embed.addFields({
-                name: `⏰ Próximos Horários (${horarios.length})`,
-                value: listaHorarios,
-                inline: false
-            });
+            // Agrupamento por dia (Hoje / Amanhã / qua 09/12): a janela de marcação
+            // pode abranger mais de um dia (Grade Diária: grade_dias_antecedencia).
+            const MAX_LINHAS_POR_DIA = 12;
+            const porDia = new Map();
+            for (const h of horarios) {
+                if (!porDia.has(h.data))
+                    porDia.set(h.data, []);
+                porDia.get(h.data).push(h);
+            }
+            for (const [data, listaDia] of porDia) {
+                const livres = listaDia.filter(h => h.status === 'DISPONIVEL').length;
+                const diaCompleto = AcaoEmbedBuilder.rotuloDiaCompleto(data);
+                const relativo = AcaoEmbedBuilder.rotuloDiaRelativo(data, timezone);
+                const rotulo = relativo ? `**${relativo}** — ${diaCompleto}` : `**${diaCompleto}**`;
+                const linhas = listaDia.slice(0, MAX_LINHAS_POR_DIA).map(h => {
+                    const statusTxt = constants_1.STATUS_TEXTO[h.status] || h.status;
+                    return `• 🕒 **${h.hora_inicio}** — ${statusTxt}`;
+                });
+                if (listaDia.length > MAX_LINHAS_POR_DIA)
+                    linhas.push(`• _…e mais ${listaDia.length - MAX_LINHAS_POR_DIA} horário(s) — veja o menu abaixo._`);
+                embed.addFields({
+                    name: `📅 ${rotulo} (${livres} ${livres === 1 ? 'livre' : 'livres'})`,
+                    value: linhas.join('\n'),
+                    inline: false
+                });
+            }
         }
         else {
             embed.addFields({
