@@ -254,6 +254,7 @@
       <li class="nav-item" onclick="trocarAba('acoes')">🏛️ Ações Cadastradas</li>
       <li class="nav-item" onclick="trocarAba('horarios')">⏰ Horários & Vagas</li>
       <li class="nav-item" onclick="trocarAba('solicitacoes')">👮 Análise Policial</li>
+      <li class="nav-item" onclick="trocarAba('notificacoes')">📬 Notificações</li>
       <li class="nav-item" onclick="trocarAba('configuracoes')">⚙️ Configurações</li>
       <li class="nav-item" onclick="trocarAba('backups')">💾 Backups & Auditoria</li>
       <li class="nav-item" onclick="trocarAba('organizacoes')">👥 Organizações</li>
@@ -627,6 +628,30 @@
       </section>
 
       <!-- ABA 5: CONFIGURAÇÕES -->
+      <section id="tab-notificacoes" class="tab-pane">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+          <p style="color: var(--text-muted);">Últimos envios do bot (canais e DMs). Itens com status <strong style="color: var(--danger);">FALHOU</strong> mostram o erro e podem ser reenviados.</p>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="carregarNotificacoes()">🔄 Atualizar</button>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Criado em</th>
+                <th>Tipo</th>
+                <th>Destinatário</th>
+                <th>Status</th>
+                <th>Tentativas</th>
+                <th>Erro</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="t-notificacoes"></tbody>
+          </table>
+        </div>
+      </section>
+
       <section id="tab-configuracoes" class="tab-pane">
         <div style="max-width: 800px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 24px;">
           <h3 style="margin-bottom: 16px;">Configurações de Canais, Cargos e Regras</h3>
@@ -1401,6 +1426,7 @@
         'acoes': 'Gerenciamento de Ações de Roleplay',
         'horarios': 'Grade de Horários & Disponibilidade',
         'solicitacoes': 'Central de Decisões da Polícia',
+        'notificacoes': 'Fila de Notificações do Discord',
         'configuracoes': 'Configurações de Canais e Regras',
         'backups': 'Armazenamento SQLite & Auditoria',
         'organizacoes': 'Organizações & Limites Diários por Porte',
@@ -1416,9 +1442,73 @@
       if (abaId === 'acoes') items[2].classList.add('active');
       if (abaId === 'horarios') items[3].classList.add('active');
       if (abaId === 'solicitacoes') items[4].classList.add('active');
-      if (abaId === 'configuracoes') items[5].classList.add('active');
-      if (abaId === 'backups') items[6].classList.add('active');
-      if (abaId === 'organizacoes') { items[7].classList.add('active'); carregarOrganizacoes(); }
+      if (abaId === 'notificacoes') { items[5].classList.add('active'); carregarNotificacoes(); }
+      if (abaId === 'configuracoes') items[6].classList.add('active');
+      if (abaId === 'backups') items[7].classList.add('active');
+      if (abaId === 'organizacoes') { items[8].classList.add('active'); carregarOrganizacoes(); }
+    }
+
+    // ===== NOTIFICAÇÕES (fila de envios do bot) =====
+    const TIPOS_NOTIFICACAO = {
+      'SOLICITACAO_POLICIA': '📋 Solicitação Polícia',
+      'APROVACAO': '🟢 Aprovação',
+      'REJEICAO': '🔴 Rejeição',
+      'HORARIO_LIBERADO': '🕒 Horário Liberado',
+      'DM_JOGADOR': '✉️ DM Jogador',
+      'LOG_ADMIN': '🛡️ Log Admin',
+    };
+    const STATUS_NOTIFICACAO = {
+      'PENDENTE': ['badge-warning', 'Pendente'],
+      'ENVIADO': ['badge-success', 'Enviado'],
+      'FALHA': ['badge-danger', 'Falhou'],
+    };
+    async function carregarNotificacoes() {
+      const tbody = document.getElementById('t-notificacoes');
+      try {
+        const lista = await apiFetch('/api/notificacoes?limite=30');
+        const itens = Array.isArray(lista) ? lista : [];
+        if (itens.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">Nenhuma notificação registrada ainda.</td></tr>';
+          return;
+        }
+        const dataHora = iso => {
+          const d = new Date(iso);
+          return isNaN(d) ? escapeHtml(iso || '') : d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        };
+        tbody.innerHTML = itens.map(n => {
+          const [bd, rot] = STATUS_NOTIFICACAO[String(n.status)] || ['badge-neutral', escapeHtml(n.status)];
+          const destino = n.destinatario_tipo === 'CANAL'
+            ? '#' + escapeHtml(n.destinatario_id)
+            : '✉️ ' + escapeHtml(n.destinatario_id);
+          const acao = n.status === 'FALHA'
+            ? `<button type="button" class="btn btn-secondary btn-sm" onclick="reenviarNotificacao(${n.id})">🔄 Reenviar</button>` : '';
+          return `<tr>
+            <td>${n.id}</td>
+            <td>${dataHora(n.criado_em)}</td>
+            <td>${TIPOS_NOTIFICACAO[String(n.tipo)] || escapeHtml(n.tipo)}</td>
+            <td><code>${destino}</code></td>
+            <td><span class="badge ${bd}">${rot}</span></td>
+            <td>${n.tentativas}/${n.max_tentativas}</td>
+            <td style="max-width: 320px; font-size: 12px; color: var(--text-muted);">${n.erro ? escapeHtml(n.erro) : '—'}</td>
+            <td style="white-space: nowrap;">${acao}</td>
+          </tr>`;
+        }).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--danger);">Erro ao carregar: ${escapeHtml(String(e && e.message ? e.message : e))}</td></tr>`;
+      }
+    }
+    async function reenviarNotificacao(id) {
+      try {
+        const r = await apiFetch('/api/notificacoes/reenviar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id })
+        });
+        showToast((r.sucesso ? '✅ ' : '❌ ') + (r.motivo || ''), !r.sucesso);
+        if (r.sucesso) carregarNotificacoes();
+      } catch (e) {
+        showToast('❌ Erro ao reenviar: ' + (e && e.message ? e.message : e), true);
+      }
     }
 
     // ===== ORGANIZAÇÕES (limites diários por porte) =====

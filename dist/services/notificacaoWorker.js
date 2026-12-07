@@ -70,6 +70,7 @@ class NotificacaoWorker {
                     // Envio para Canal de Texto
                     const channel = await client.channels.fetch(item.destinatario_id).catch(() => null);
                     if (!channel || !channel.isSendable()) {
+                        logger_1.logger.warn(`[NOTIFICAÇÕES] Item #${item.id} (${item.tipo}): canal ${item.destinatario_id} não encontrado ou sem permissão de texto.`);
                         await notificacoesRepository_1.NotificacoesRepository.registrarFalha(item.id, 'Canal não encontrado ou sem permissão de texto.', 120);
                         continue;
                     }
@@ -126,9 +127,14 @@ class NotificacaoWorker {
                         if (sol.acao_imagem_url) {
                             embed.setImage(sol.acao_imagem_url);
                         }
-                        // Botão para a Polícia registrar ocorrência (não comparecimento, desrespeito, etc.)
-                        const rowOcorrencia = new discord_js_1.ActionRowBuilder().addComponents((0, ocorrenciaDiscord_1.botaoRegistrarOcorrencia)(sol.id));
-                        await channel.send({ embeds: [embed], components: [rowOcorrencia], allowedMentions: { parse: [] } });
+                        // Card "principal" (com o botão de registrar ocorrência) vai para o
+                        // Discord da Polícia; no servidor principal sai apenas o card para consulta.
+                        if (noServidorPolicia) {
+                            const rowOcorrencia = new discord_js_1.ActionRowBuilder().addComponents((0, ocorrenciaDiscord_1.botaoRegistrarOcorrencia)(sol.id));
+                            await channel.send({ embeds: [embed], components: [rowOcorrencia], allowedMentions: { parse: [] } });
+                        } else {
+                            await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+                        }
                         await notificacoesRepository_1.NotificacoesRepository.marcarEnviada(item.id);
                     }
                     else if (item.tipo === 'REJEICAO') {

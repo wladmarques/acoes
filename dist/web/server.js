@@ -702,6 +702,33 @@ function createWebServer() {
             res.json({ sucesso: false, motivo: `Erro ao tentar postar: ${err?.message || err}` });
         }
     });
+    // Fila de Notificações: lista os itens mais recentes (diagnóstico de envios no painel)
+    app.get('/api/notificacoes', authMiddleware, async (req, res) => {
+        try {
+            const limite = Math.min(50, Math.max(1, Number(req.query?.limite) || 20));
+            const db = await (0, connection_1.getDatabase)();
+            const lista = await db.all(`SELECT id, tipo, destinatario_tipo, destinatario_id, status,
+                tentativas, max_tentativas, erro, solicitacao_id, criado_em
+                FROM fila_notificacoes ORDER BY id DESC LIMIT ?`, [limite]);
+            res.json(lista);
+        }
+        catch (err) { res.status(500).json({ erro: err?.message }); }
+    });
+    // Reenvia um item FALHA da fila (volta a tentar o envio na próxima passada do worker)
+    app.post('/api/notificacoes/reenviar', authMiddleware, async (req, res) => {
+        try {
+            const id = Number(req.body?.id);
+            if (!Number.isInteger(id) || id <= 0) { res.json({ sucesso: false, motivo: 'ID inválido.' }); return; }
+            const db = await (0, connection_1.getDatabase)();
+            const item = await db.get('SELECT id, status FROM fila_notificacoes WHERE id = ?', [id]);
+            if (!item) { res.json({ sucesso: false, motivo: 'Notificação não encontrada.' }); return; }
+            if (item.status !== 'FALHA') { res.json({ sucesso: false, motivo: `Só é possível reenviar itens com status FALHA (atual: ${item.status}).` }); return; }
+            const agora = new Date().toISOString();
+            await db.run(`UPDATE fila_notificacoes SET status = 'PENDENTE', tentativas = 0, erro = NULL, proxima_tentativa = ? WHERE id = ?`, [agora, id]);
+            res.json({ sucesso: true, motivo: `Notificação #${id} voltou para a fila e será reenviada.` });
+        }
+        catch (err) { res.status(500).json({ sucesso: false, motivo: err?.message }); }
+    });
     // API: MARCAR AÇÕES NO DISCORD (chave mestra do painel web)
     // Permite/bloqueia o jogador de marcar (agendar) ações pelo painel no Discord.
     app.get('/api/painel/marcar-acoes', authMiddleware, async (req, res) => {
