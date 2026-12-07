@@ -90,6 +90,9 @@
     .btn-secondary { background: #2a2f3d; color: var(--text-main); }
     .btn-secondary:hover { background: #373e50; }
     .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 4px; }
+    .canal-test-row { display: flex; gap: 6px; }
+    .canal-test-row .form-control { flex: 1; min-width: 0; }
+    .btn-test-canal { flex-shrink: 0; padding: 9px 12px; }
 
     /* FORMS & INPUTS */
     .form-group { margin-bottom: 16px; text-align: left; }
@@ -650,56 +653,86 @@
             <div class="form-row">
               <div class="form-group">
                 <label>Canal do Painel Público (ID)</label>
+                <div class="canal-test-row">
                 <input type="text" id="cfg-ch-painel" class="form-control">
+                <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-painel" onclick="testarCanal('cfg-ch-painel')" title="Testar se o bot consegue postar neste canal">🔎</button>
+              </div>
               </div>
               <div class="form-group">
                 <label>Canal de Solicitações da Polícia (ID)</label>
+                <div class="canal-test-row">
                 <input type="text" id="cfg-ch-policia" class="form-control">
+                <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-policia" onclick="testarCanal('cfg-ch-policia')" title="Testar se o bot consegue postar neste canal">🔎</button>
+              </div>
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label>Canal de Anúncio de Ações Aprovadas (ID) — Servidor Principal</label>
+                <div class="canal-test-row">
                 <input type="text" id="cfg-ch-decisoes" class="form-control" placeholder="Ex.: 1562836740429971520">
+                <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-decisoes" onclick="testarCanal('cfg-ch-decisoes')" title="Testar se o bot consegue postar neste canal">🔎</button>
+              </div>
                 <small style="color: var(--text-muted);">Recebe o anúncio de cada ação aprovada.</small>
               </div>
               <div class="form-group">
                 <label>Canal de Anúncio de Ações Aprovadas (ID) — Discord da Polícia</label>
+                <div class="canal-test-row">
                 <input type="text" id="cfg-ch-decisoes-policia" class="form-control" placeholder="Ex.: 1579588738244280400">
+                <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-decisoes-policia" onclick="testarCanal('cfg-ch-decisoes-policia')" title="Testar se o bot consegue postar neste canal">🔎</button>
+              </div>
                 <small style="color: var(--text-muted);">O anúncio é duplicado neste canal (opcional).</small>
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label>Canal de Horários Liberados Novamente (ID)</label>
+                <div class="canal-test-row">
                 <input type="text" id="cfg-ch-horarios" class="form-control">
+                <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-horarios" onclick="testarCanal('cfg-ch-horarios')" title="Testar se o bot consegue postar neste canal">🔎</button>
+              </div>
               </div>
               <div class="form-group">
                 <label>Canal de Logs de Auditoria (ID)</label>
+                <div class="canal-test-row">
                 <input type="text" id="cfg-ch-logs" class="form-control">
+                <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-logs" onclick="testarCanal('cfg-ch-logs')" title="Testar se o bot consegue postar neste canal">🔎</button>
+              </div>
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label>Canal de Ações Negadas (ID) — Servidor Principal</label>
+                <div class="canal-test-row">
                 <input type="text" id="cfg-ch-negadas" class="form-control" placeholder="Ex.: 1562836740429971521">
+                <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-negadas" onclick="testarCanal('cfg-ch-negadas')" title="Testar se o bot consegue postar neste canal">🔎</button>
+              </div>
                 <small style="color: var(--text-muted);">Recebe o aviso de cada ação rejeitada, marcando o jogador.</small>
               </div>
               <div class="form-group">
                 <label>Canal de Ações Negadas (ID) — Discord da Polícia</label>
+                <div class="canal-test-row">
                 <input type="text" id="cfg-ch-negadas-policia" class="form-control" placeholder="Ex.: 1579588783395836190">
+                <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-negadas-policia" onclick="testarCanal('cfg-ch-negadas-policia')" title="Testar se o bot consegue postar neste canal">🔎</button>
+              </div>
                 <small style="color: var(--text-muted);">O aviso é duplicado neste canal (opcional).</small>
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label>Canal do Painel de Avisos (ID)</label>
+                <div class="canal-test-row">
                 <input type="text" id="cfg-ch-painel-avisos" class="form-control" placeholder="Ex.: 1562836740429971518">
+                <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-painel-avisos" onclick="testarCanal('cfg-ch-painel-avisos')" title="Testar se o bot consegue postar neste canal">🔎</button>
+              </div>
                 <small style="color: var(--text-muted);">Onde fica o embed com o botão "Enviar Aviso".</small>
               </div>
               <div class="form-group">
                 <label>Canal dos Avisos da Polícia (ID)</label>
+                <div class="canal-test-row">
                 <input type="text" id="cfg-ch-avisos" class="form-control" placeholder="Ex.: 1562836740429971523">
+                <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-avisos" onclick="testarCanal('cfg-ch-avisos')" title="Testar se o bot consegue postar neste canal">🔎</button>
+              </div>
                 <small style="color: var(--text-muted);">Para onde os avisos enviados pelo botão são publicados.</small>
               </div>
             </div>
@@ -2389,6 +2422,27 @@
         document.getElementById('cfg-max-medio').value = cfg.max_acoes_medio_dia ?? 2;
         document.getElementById('cfg-max-total').value = cfg.max_acoes_total_dia ?? 3;
       } catch {}
+    }
+
+    async function testarCanal(inputId) {
+      const el = document.getElementById(inputId);
+      const id = el ? el.value.trim() : '';
+      if (!id) { showToast('⚠️ Digite o ID do canal antes de testar.', true); return; }
+      const btn = document.getElementById('btn-test-' + inputId);
+      const texto = btn ? btn.textContent : '';
+      if (btn) { btn.textContent = '⏳'; btn.disabled = true; }
+      try {
+        const r = await apiFetch('/api/config/testar-canal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ canal_id: id })
+        });
+        showToast((r.sucesso ? '✅ ' : '❌ ') + (r.motivo || ''), !r.sucesso);
+      } catch (e) {
+        showToast('❌ Erro ao testar o canal: ' + (e && e.message ? e.message : e), true);
+      } finally {
+        if (btn) { btn.textContent = texto; btn.disabled = false; }
+      }
     }
 
     document.getElementById('form-config').addEventListener('submit', async (e) => {

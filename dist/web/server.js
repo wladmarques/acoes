@@ -7,6 +7,7 @@ exports.setDiscordClient = setDiscordClient;
 exports.createWebServer = createWebServer;
 exports.startWebServer = startWebServer;
 const express_1 = __importDefault(require("express"));
+const discord_js_1 = require("discord.js");
 const path_1 = __importDefault(require("path"));
 const fs_1 = __importDefault(require("fs"));
 const crypto_1 = __importDefault(require("crypto"));
@@ -668,6 +669,37 @@ function createWebServer() {
         }
         catch (err) {
             res.status(500).json({ sucesso: false, motivo: err?.message });
+        }
+    });
+    // Testa um canal pelo bot: confere se o bot o encontra, pode postar, e envia
+    // um embed de teste. Diagnóstico rápido de ID errado ou permissão negada.
+    app.post('/api/config/testar-canal', authMiddleware, async (req, res) => {
+        try {
+            const canalId = String(req.body?.canal_id || '').trim();
+            if (!/^\d{15,25}$/.test(canalId)) {
+                return res.json({ sucesso: false, motivo: 'ID inválido: cole o ID numérico do canal (17 a 20 dígitos).' });
+            }
+            if (!activeDiscordClient) {
+                return res.json({ sucesso: false, motivo: 'Bot não conectado ao Discord no momento.' });
+            }
+            const channel = await activeDiscordClient.channels.fetch(canalId).catch(() => null);
+            if (!channel) {
+                return res.json({ sucesso: false, motivo: `Canal ${canalId} não encontrado: confira se o ID foi copiado certo e se o bot é membro do servidor desse canal.` });
+            }
+            if (!channel.isTextBased?.() || !channel.isSendable()) {
+                return res.json({ sucesso: false, motivo: 'O bot não tem permissão de ver/enviar mensagens neste canal (veja as permissões de papéis do canal no Discord).' });
+            }
+            const servidor = channel.guild?.name || 'canal';
+            await channel.send({
+                embeds: [new discord_js_1.EmbedBuilder()
+                    .setColor(0x57f287)
+                    .setDescription(`🔎 **Teste de canal** — Painel de Ações\n✅ O bot está conectado e consegue postar aqui.\n_Servidor: ${servidor}_`)
+                    .setTimestamp()]
+            });
+            res.json({ sucesso: true, motivo: `Mensagem de teste enviada com sucesso no canal (${servidor}).` });
+        }
+        catch (err) {
+            res.json({ sucesso: false, motivo: `Erro ao tentar postar: ${err?.message || err}` });
         }
     });
     // API: MARCAR AÇÕES NO DISCORD (chave mestra do painel web)
