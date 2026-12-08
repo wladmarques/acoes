@@ -291,6 +291,14 @@ async function initDatabaseSchema(db) {
             await db.exec('ALTER TABLE solicitacoes ADD COLUMN quantidade INTEGER;');
             logger_1.logger.info("[MIGRAÇÃO] Coluna 'quantidade' adicionada à tabela solicitacoes.");
         }
+        if (!colsSolicitacoes.includes('mensagem_aprovacao_id')) {
+            await db.exec('ALTER TABLE solicitacoes ADD COLUMN mensagem_aprovacao_id TEXT;');
+            logger_1.logger.info("[MIGRAÇÃO] Coluna 'mensagem_aprovacao_id' adicionada à tabela solicitacoes.");
+        }
+        if (!colsSolicitacoes.includes('mensagem_aprovacao_policia_id')) {
+            await db.exec('ALTER TABLE solicitacoes ADD COLUMN mensagem_aprovacao_policia_id TEXT;');
+            logger_1.logger.info("[MIGRAÇÃO] Coluna 'mensagem_aprovacao_policia_id' adicionada à tabela solicitacoes.");
+        }
     }
     catch (migErr) {
         logger_1.logger.warn('[MIGRAÇÃO] Aviso ao verificar colunas incrementais:', migErr);

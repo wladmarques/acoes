@@ -11,6 +11,8 @@ const timeUtils_1 = require("../utils/timeUtils");
 const mutex_1 = require("../utils/mutex");
 const logger_1 = require("../utils/logger");
 class AgendamentoService {
+    /** Minutos de antecedência mínima para o jogador cancelar uma ação APROVADA. */
+    static MIN_ANTecedENCIA_CANCELAMENTO = 15;
     /**
      * Realiza a reserva de um horário de forma estritamente transacional e atômica.
      * Garante que dois jogadores nunca conseguirão agendar o mesmo horário simultaneamente.
@@ -272,6 +274,116 @@ class AgendamentoService {
                 }
                 catch { }
                 logger_1.logger.error('[AGENDAMENTO] Erro ao cancelar pelo jogador:', err);
+                return { sucesso: false, motivo: err?.message || 'Erro interno ao processar cancelamento.' };
+            }
+        });
+    }
+    /**
+     * Cancelamento pelo JOGADOR de uma ação já APROVADA (botão no cartão de aprovação
+     * ou /agendamento cancelar). Regras:
+     *  - somente quem agendou a ação;
+     *  - somente com 15 minutos de antecedência do início (MIN_ANTecedENCIA_CANCELAMENTO).
+     * Efeitos: status CANCELADA, horário volta a DISPONIVEL, auditoria/histórico,
+     * e notificações: card CANCELAMENTO no canal de aprovadas da Polícia (+ espelho no
+     * servidor principal) e HORARIO_LIBERADO no canal de horários livres.
+     */
+    static async cancelarAprovadaPeloJogador(solicitacaoId, jogadorId, jogadorTag, guildId) {
+        return mutex_1.dbTransactionMutex.runExclusive(async () => {
+            const db = await (0, connection_1.getDatabase)();
+            const config = await configRepository_1.ConfigRepository.obterConfig(guildId);
+            await db.run('BEGIN IMMEDIATE TRANSACTION;');
+            try {
+                const sol = await solicitacoesRepository_1.SolicitacoesRepository.buscarPorId(solicitacaoId);
+                if (!sol) {
+                    await db.run('ROLLBACK;');
+                    return { sucesso: false, motivo: 'Solicitação não encontrada.' };
+                }
+                if (sol.jogador_id !== jogadorId) {
+                    await db.run('ROLLBACK;');
+                    return { sucesso: false, motivo: 'Você não tem permissão para cancelar uma solicitação de outro jogador.' };
+                }
+                if (sol.status !== 'APROVADA') {
+                    await db.run('ROLLBACK;');
+                    if (sol.status === 'PENDENTE') {
+                        return { sucesso: false, motivo: 'Esta solicitação ainda está PENDENTE: use /agendamento cancelar [id] para cancelá-la.' };
+                    }
+                    return { sucesso: false, motivo: `Não é possível cancelar: a solicitação está com status '${sol.status}'.` };
+                }
+                const horario = await db.get('SELECT * FROM horarios WHERE id = ?', [sol.horario_id]);
+                if (!horario) {
+                    await db.run('ROLLBACK;');
+                    return { sucesso: false, motivo: 'Horário vinculado à solicitação não encontrado.' };
+                }
+                // Regra de antecedência mínima: só cancela com X minutos ou mais antes do início
+                const inicio = timeUtils_1.TimeUtils.parseDateAndTime(horario.data, horario.hora_inicio, config.timezone);
+                const minutosRestantes = Math.floor((inicio.getTime() - Date.now()) / 60000);
+                if (minutosRestantes < 0) {
+                    await db.run('ROLLBACK;');
+                    return { sucesso: false, motivo: 'A ação já começou: o cancelamento pelo jogador não é mais permitido. Se necessário, acione a Administração.' };
+                }
+                if (minutosRestantes < this.MIN_ANTecedENCIA_CANCELAMENTO) {
+                    await db.run('ROLLBACK;');
+                    return { sucesso: false, motivo: `A ação começa em ${minutosRestantes} min. O cancelamento pelo jogador só é permitido com ${this.MIN_ANTecedENCIA_CANCELAMENTO} minutos de antecedência do início.` };
+                }
+                const agora = new Date().toISOString();
+                await db.run(`UPDATE solicitacoes 
+       SET status = 'CANCELADA', motivo_cancelamento = ?, decidido_em = ?
+       WHERE id = ? AND status = 'APROVADA'`, [`Cancelado pelo jogador (cartão de aprovação)`, agora, solicitacaoId]);
+                // Libera o horário para DISPONÍVEL novamente
+                await db.run(`UPDATE horarios 
+       SET status = 'DISPONIVEL', solicitacao_ativa_id = NULL, atualizado_em = ?
+       WHERE id = ?`, [agora, sol.horario_id]);
+                await db.run('COMMIT;');
+                await solicitacoesRepository_1.SolicitacoesRepository.adicionarHistorico(solicitacaoId, 'CANCELADA_PELO_JOGADOR', jogadorId, jogadorTag, `Ação aprovada cancelada pelo jogador com ${minutosRestantes} min de antecedência`);
+                await auditoriaRepository_1.AuditoriaRepository.registrar({
+                    usuario_id: jogadorId,
+                    usuario_tag: jogadorTag,
+                    operacao: 'CANCELAR_APROVADA_PELO_JOGADOR',
+                    entidade: 'solicitacoes',
+                    entidade_id: String(solicitacaoId),
+                    estado_anterior: 'APROVADA',
+                    estado_posterior: 'CANCELADA',
+                    justificativa: `Cancelada pelo jogador com ${minutosRestantes} min de antecedência do início`
+                });
+                const solCompleta = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solicitacaoId);
+                if (solCompleta) {
+                    // A Polícia é notificada no canal de aprovadas (fallback: canal de solicitações)
+                    const canalPolicia = String(config.canal_notificacoes_decisoes_guild_policia_id || config.canal_solicitacoes_policia_id || '').trim();
+                    if (canalPolicia) {
+                        await notificacoesRepository_1.NotificacoesRepository.enfileirar('CANCELAMENTO', 'CANAL', canalPolicia, {
+                            solicitacao: solCompleta,
+                            cancelado_por_tag: jogadorTag
+                        }, solicitacaoId, `cancelamento_policia_${solicitacaoId}`);
+                    }
+                    else {
+                        logger_1.logger.warn(`[AGENDAMENTO] Cancelamento #${solicitacaoId}: nenhum canal da polícia configurado — sem card de aviso.`);
+                    }
+                    // Espelho no servidor principal (mesmo canal que anunciou a aprovação)
+                    const canalPrincipal = String(config.canal_notificacoes_decisoes_id || '').trim();
+                    if (canalPrincipal) {
+                        await notificacoesRepository_1.NotificacoesRepository.enfileirar('CANCELAMENTO', 'CANAL', canalPrincipal, {
+                            solicitacao: solCompleta,
+                            cancelado_por_tag: jogadorTag
+                        }, solicitacaoId, `cancelamento_principal_${solicitacaoId}`);
+                    }
+                    // Horário voltou a ficar disponível
+                    if (config.canal_horarios_livres_id) {
+                        await notificacoesRepository_1.NotificacoesRepository.enfileirar('HORARIO_LIBERADO', 'CANAL', config.canal_horarios_livres_id, {
+                            acao_nome: solCompleta.acao_nome,
+                            data: solCompleta.horario_data,
+                            hora: solCompleta.horario_hora_inicio,
+                            motivo: 'O jogador cancelou a ação APROVADA. O horário voltou a ficar disponível.'
+                        }, solicitacaoId, `horario_liberado_cancel_aprovada_${solicitacaoId}`);
+                    }
+                }
+                return { sucesso: true, motivo: 'Ação cancelada com sucesso: horário liberado e Polícia notificada.' };
+            }
+            catch (err) {
+                try {
+                    await db.run('ROLLBACK;');
+                }
+                catch { }
+                logger_1.logger.error('[AGENDAMENTO] Erro ao cancelar ação aprovada pelo jogador:', err);
                 return { sucesso: false, motivo: err?.message || 'Erro interno ao processar cancelamento.' };
             }
         });
