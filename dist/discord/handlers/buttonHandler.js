@@ -204,6 +204,101 @@ class ButtonHandler {
                 });
                 return;
             }
+            // 5.5. JOGADOR: Cancelar Ação APROVADA — botão no cartão de aprovação.
+            // Somente quem agendou a ação pode usar. Fluxo em 2 passos:
+            //   cancelar_acao_aprovada → confirmação (o card vira um aviso) → confirmar_cancelar_acao
+            if (customId.startsWith('cancelar_acao_aprovada_')) {
+                const solId = parseInt(customId.replace('cancelar_acao_aprovada_', ''), 10);
+                const sol = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solId);
+                if (!sol) {
+                    await interaction.reply({ content: `${constants_1.EMOJIS.ERRO} Solicitação #${solId} não encontrada.`, flags: discord_js_1.MessageFlags.Ephemeral });
+                    return;
+                }
+                if (sol.status !== 'APROVADA') {
+                    await interaction.reply({ content: `${constants_1.EMOJIS.AVISO} Esta ação não está mais com status APROVADO (status atual: ${sol.status}).`, flags: discord_js_1.MessageFlags.Ephemeral });
+                    return;
+                }
+                if (String(sol.jogador_id) !== String(user.id)) {
+                    await interaction.reply({ content: `${constants_1.EMOJIS.ERRO} Apenas quem agendou a ação pode cancelá-la.`, flags: discord_js_1.MessageFlags.Ephemeral });
+                    return;
+                }
+                // Passo 1: o cartão vira um aviso de confirmação
+                const embedConfirm = solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildAprovacaoConfirmarCancelamento(sol);
+                const rowConfirm = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
+                    .setCustomId(`confirmar_cancelar_acao_${solId}`)
+                    .setLabel('Confirmar cancelamento')
+                    .setEmoji('❌')
+                    .setStyle(discord_js_1.ButtonStyle.Danger), new discord_js_1.ButtonBuilder()
+                    .setCustomId(`voltar_acao_aprovada_${solId}`)
+                    .setLabel('Voltar')
+                    .setEmoji('↩️')
+                    .setStyle(discord_js_1.ButtonStyle.Secondary));
+                await interaction.update({ embeds: [embedConfirm], components: [rowConfirm] });
+                return;
+            }
+            // 5.6. JOGADOR: Voltar do fluxo de cancelamento (restaura o cartão aprovado + botão)
+            if (customId.startsWith('voltar_acao_aprovada_')) {
+                const solId = parseInt(customId.replace('voltar_acao_aprovada_', ''), 10);
+                const sol = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solId);
+                if (!sol || sol.status !== 'APROVADA') {
+                    await interaction.update({ content: `ℹ️ Cartão desatualizado: a ação está com status ${sol ? sol.status : 'inexistente'}.`, embeds: [], components: [] });
+                    return;
+                }
+                const embedAprov = solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildAprovacao(sol);
+                const rowVoltar = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
+                    .setCustomId(`cancelar_acao_aprovada_${solId}`)
+                    .setLabel('Cancelar Ação')
+                    .setEmoji('❌')
+                    .setStyle(discord_js_1.ButtonStyle.Secondary));
+                await interaction.update({ embeds: [embedAprov], components: [rowVoltar] });
+                return;
+            }
+            // 5.7. JOGADOR: Confirmar o cancelamento da ação aprovada (passo final)
+            if (customId.startsWith('confirmar_cancelar_acao_')) {
+                const solId = parseInt(customId.replace('confirmar_cancelar_acao_', ''), 10);
+                const sol = await solicitacoesRepository_1.SolicitacoesRepository.buscarPorId(solId);
+                if (!sol || String(sol.jogador_id) !== String(user.id)) {
+                    await interaction.update({ content: `${constants_1.EMOJIS.ERRO} Cancelamento não permitido: apenas quem agendou a ação pode cancelá-la.`, embeds: [], components: [] });
+                    return;
+                }
+                await interaction.deferReply({ flags: discord_js_1.MessageFlags.Ephemeral });
+                const nomeJogador = await nomesService_1.NomesService.nomeDaInteracao(interaction);
+                const resultado = await agendamentoService_1.AgendamentoService.cancelarAprovadaPeloJogador(solId, user.id, nomeJogador, guild.id);
+                if (!resultado.sucesso) {
+                    await interaction.editReply({ content: `${constants_1.EMOJIS.AVISO} ${resultado.motivo}` });
+                    return;
+                }
+                const solFinal = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solId);
+                if (solFinal) {
+                    const embedFinal = solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildAprovacaoCancelada(solFinal, nomeJogador);
+                    // Cartão principal: vira "❌ CANCELADA" e perde os botões
+                    try {
+                        await interaction.message.edit({ embeds: [embedFinal], components: [] });
+                    }
+                    catch (e) {
+                        logger_1.logger.warn('[BUTTON_HANDLER] Não foi possível atualizar o cartão principal de cancelamento:', e);
+                    }
+                    // Cartão da Polícia: marca como CANCELADA e remove o botão "Registrar Ocorrência"
+                    const cfg = await configRepository_1.ConfigRepository.obterConfig(guild.id);
+                    const canalPolId = String(cfg.canal_notificacoes_decisoes_guild_policia_id || cfg.canal_solicitacoes_policia_id || '').trim();
+                    if (solFinal.mensagem_aprovacao_policia_id && canalPolId) {
+                        try {
+                            const canalPol = await interaction.client.channels.fetch(canalPolId);
+                            const msgPol = canalPol ? await canalPol.messages.fetch(solFinal.mensagem_aprovacao_policia_id) : null;
+                            if (msgPol) {
+                                await msgPol.edit({ embeds: [embedFinal], components: [] });
+                            }
+                        }
+                        catch (e) {
+                            logger_1.logger.warn('[BUTTON_HANDLER] Não foi possível atualizar o cartão da polícia de cancelamento:', e);
+                        }
+                    }
+                    // Painel público: o horário voltou a ficar disponível
+                    await painelService_1.PainelService.publicarOuAtualizarPainel(interaction.client, guild.id).catch(() => null);
+                }
+                await interaction.editReply({ content: `${constants_1.EMOJIS.SUCESSO} Ação **${solFinal?.acao_nome || '#' + solId}** cancelada com sucesso. O horário foi liberado e a **Polícia foi notificada**.` });
+                return;
+            }
             // 6. PAINEL PÚBLICO: Minhas Solicitações
             if (customId === 'painel_meus_pedidos') {
                 await interaction.deferReply({ flags: discord_js_1.MessageFlags.Ephemeral });
@@ -220,7 +315,7 @@ class ButtonHandler {
                     .setDescription(minhas.slice(0, 10).map(s => {
                     return `• **#${s.id} — ${s.acao_nome}** | 👥 ${s.quantidade ?? '—'} | 📅 ${timeUtils_1.TimeUtils.formatDatePtBr(s.horario_data)} às ${s.horario_hora_inicio}\n  Status: \`${s.status}\`${s.motivo_rejeicao ? ` (Rejeição: ${s.motivo_rejeicao})` : ''}`;
                 }).join('\n\n'))
-                    .setFooter({ text: 'Use /agendamento cancelar [id] para cancelar uma solicitação pendente.' });
+                    .setFooter({ text: 'Pendentes: /agendamento cancelar [id]. Ações aprovadas: botão "Cancelar Ação" no cartão da ação (até 15 min antes do início).' });
                 await interaction.editReply({ embeds: [embed] });
                 return;
             }

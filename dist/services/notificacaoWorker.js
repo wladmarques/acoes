@@ -127,13 +127,41 @@ class NotificacaoWorker {
                         if (sol.acao_imagem_url) {
                             embed.setImage(sol.acao_imagem_url);
                         }
-                        // Card "principal" (com o botão de registrar ocorrência) vai para o
-                        // Discord da Polícia; no servidor principal sai apenas o card para consulta.
+                        // Card "operacional" (botão Registrar Ocorrência) vai para o Discord da
+                        // Polícia; no servidor principal sai o card de consulta com o botão de
+                        // cancelamento (somente o jogador solicitante pode usá-lo).
+                        // O ID de cada mensagem é gravado p/ o cartão ser atualizado no cancelamento.
                         if (noServidorPolicia) {
                             const rowOcorrencia = new discord_js_1.ActionRowBuilder().addComponents((0, ocorrenciaDiscord_1.botaoRegistrarOcorrencia)(sol.id));
-                            await channel.send({ embeds: [embed], components: [rowOcorrencia], allowedMentions: { parse: [] } });
+                            const msgPolicia = await channel.send({ embeds: [embed], components: [rowOcorrencia], allowedMentions: { parse: [] } });
+                            await solicitacoesRepository_1.SolicitacoesRepository.atualizarMensagemAprovacaoIdPolicia(sol.id, msgPolicia.id);
                         } else {
-                            await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+                            const rowCancelar = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
+                                .setCustomId(`cancelar_acao_aprovada_${sol.id}`)
+                                .setLabel('Cancelar Ação')
+                                .setEmoji('❌')
+                                .setStyle(discord_js_1.ButtonStyle.Secondary));
+                            const msgPrincipal = await channel.send({ embeds: [embed], components: [rowCancelar], allowedMentions: { parse: [] } });
+                            await solicitacoesRepository_1.SolicitacoesRepository.atualizarMensagemAprovacaoId(sol.id, msgPrincipal.id);
+                        }
+                        await notificacoesRepository_1.NotificacoesRepository.marcarEnviada(item.id);
+                    }
+                    else if (item.tipo === 'CANCELAMENTO') {
+                        // Ação APROVADA cancelada pelo jogador: card dedicado (Polícia com menção ao
+                        // cargo e espelho no servidor principal)
+                        const sol = payload.solicitacao;
+                        const embedCancel = new discord_js_1.EmbedBuilder()
+                            .setColor(constants_1.CORES.CANCELADO)
+                            .setTitle(`❌ AÇÃO CANCELADA — ${String(sol.acao_nome || '').toUpperCase()}`)
+                            .setDescription(`O agendamento APROVADO abaixo foi **cancelado pelo jogador solicitante** e o horário foi liberado.`)
+                            .addFields({ name: '📅 Data', value: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data), inline: true }, { name: '⏰ Horário', value: String(sol.horario_hora_inicio || '-'), inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}>`, inline: true }, { name: '👮 Aprovada por', value: sol.policial_id ? `<@${sol.policial_id}>` : '-', inline: true }, { name: '🚫 Cancelada por', value: String(payload.cancelado_por_tag || sol.jogador_tag || 'Jogador'), inline: true }, { name: '🕒 Cancelada em', value: timeUtils_1.TimeUtils.formatDateTimePtBr(new Date()), inline: true })
+                            .setFooter({ text: `Solicitação #${sol.id} • A ação não será realizada.` })
+                            .setTimestamp();
+                        if (noServidorPolicia) {
+                            await channel.send({ ...mencaoCargo, embeds: [embedCancel] });
+                        }
+                        else {
+                            await channel.send({ embeds: [embedCancel], allowedMentions: { parse: [] } });
                         }
                         await notificacoesRepository_1.NotificacoesRepository.marcarEnviada(item.id);
                     }

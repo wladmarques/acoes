@@ -74,6 +74,18 @@ async function execute(interaction) {
         }
         else {
             // Cancelamento pelo jogador
+            if (sol.status === 'APROVADA') {
+                // Ação já aprovada: mesma regra do cartão de aprovação (15 min de antecedência,
+                // liberação do horário e aviso à Polícia)
+                const resultadoAprovada = await agendamentoService_1.AgendamentoService.cancelarAprovadaPeloJogador(id, interaction.user.id, nomesService_1.NomesService.nomeDaInteracao(interaction), guild.id);
+                if (!resultadoAprovada.sucesso) {
+                    await interaction.editReply({ content: `${constants_1.EMOJIS.AVISO} ${resultadoAprovada.motivo}` });
+                    return;
+                }
+                await painelService_1.PainelService.publicarOuAtualizarPainel(interaction.client, guild.id);
+                await interaction.editReply({ content: `${constants_1.EMOJIS.SUCESSO} Ação #${id} (aprovada) cancelada com sucesso. O horário foi liberado e a Polícia foi notificada.` });
+                return;
+            }
             const resultado = await agendamentoService_1.AgendamentoService.cancelarPeloJogador(id, interaction.user.id, nomesService_1.NomesService.nomeDaInteracao(interaction), guild.id, motivo);
             if (!resultado.sucesso) {
                 await interaction.editReply({ content: `${constants_1.EMOJIS.AVISO} ${resultado.motivo}` });

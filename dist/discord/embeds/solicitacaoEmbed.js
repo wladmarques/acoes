@@ -79,6 +79,55 @@ class SolicitacaoEmbedBuilder {
         embed.setTimestamp();
         return embed;
     }
+    /**
+     * Cartão de ação APROVADA (estado normal) — mesmo conteúdo do anúncio enviado pelo
+     * worker; usado para reexibir o cartão após "Voltar" no fluxo de cancelamento.
+     */
+    static buildAprovacao(sol) {
+        const embed = new discord_js_1.EmbedBuilder()
+            .setColor(constants_1.CORES.APROVADO)
+            .setTitle(`🟢 AÇÃO APROVADA — ${String(sol.acao_nome || '').toUpperCase()}`)
+            .setDescription(`A corporação policial autorizou a realização da ação abaixo:`)
+            .addFields({ name: '📅 Data', value: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data), inline: true }, { name: '⏰ Horário', value: String(sol.horario_hora_inicio || '-'), inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}>`, inline: true }, { name: '👥 Participantes', value: sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informado', inline: true }, { name: '👮 Oficial Responsável', value: sol.policial_id ? `<@${sol.policial_id}>` : '-', inline: true }, { name: '🛡️ Status', value: '🔵 **Aprovada pela Polícia**', inline: true })
+            .setFooter({ text: 'Cidade FiveM • Gestão Oficial de Ações' })
+            .setTimestamp();
+        if (sol.acao_imagem_url) {
+            embed.setImage(sol.acao_imagem_url);
+        }
+        return embed;
+    }
+    /**
+     * Cartão de ação aprovada em estado de CONFIRMAÇÃO de cancelamento (passo 1 do fluxo).
+     */
+    static buildAprovacaoConfirmarCancelamento(sol) {
+        const embed = new discord_js_1.EmbedBuilder()
+            .setColor(constants_1.CORES.PENDENTE)
+            .setTitle(`⚠️ CONFIRMAR CANCELAMENTO — ${String(sol.acao_nome || '').toUpperCase()}`)
+            .setDescription(`Você está prestes a **cancelar o agendamento aprovado** desta ação.\n\nO horário voltará a ficar **disponível para outros jogadores** e a **Polícia será notificada**.\n\n*Esta ação não é reversível.*`)
+            .addFields({ name: '📅 Data', value: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data), inline: true }, { name: '⏰ Horário', value: String(sol.horario_hora_inicio || '-'), inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}>`, inline: true }, { name: '👮 Aprovada por', value: sol.policial_id ? `<@${sol.policial_id}>` : '-', inline: true })
+            .setFooter({ text: 'Confirme para efetivar o cancelamento ou volte sem cancelar.' })
+            .setTimestamp();
+        if (sol.acao_imagem_url) {
+            embed.setImage(sol.acao_imagem_url);
+        }
+        return embed;
+    }
+    /**
+     * Cartão de ação aprovada após CANCELADA pelo jogador (estado final, sem botões).
+     */
+    static buildAprovacaoCancelada(sol, canceladoPorTag, canceladaEm = new Date()) {
+        const embed = new discord_js_1.EmbedBuilder()
+            .setColor(constants_1.CORES.CANCELADO)
+            .setTitle(`❌ AÇÃO CANCELADA — ${String(sol.acao_nome || '').toUpperCase()}`)
+            .setDescription(`O agendamento aprovado para a ação abaixo foi **cancelado pelo jogador solicitante**. O horário voltou a ficar disponível.`)
+            .addFields({ name: '📅 Data', value: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data), inline: true }, { name: '⏰ Horário', value: String(sol.horario_hora_inicio || '-'), inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}>`, inline: true }, { name: '👥 Participantes', value: sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informado', inline: true }, { name: '👮 Oficial Responsável', value: sol.policial_id ? `<@${sol.policial_id}>` : '-', inline: true }, { name: '🛡️ Status', value: '❌ **CANCELADA pelo jogador**', inline: true }, { name: '🚫 Cancelada por', value: `${String(canceladoPorTag || 'Jogador')} (${timeUtils_1.TimeUtils.formatDateTimePtBr(canceladaEm)})`, inline: true })
+            .setFooter({ text: `Solicitação #${sol.id} • A Polícia foi notificada do cancelamento.` })
+            .setTimestamp();
+        if (sol.acao_imagem_url) {
+            embed.setImage(sol.acao_imagem_url);
+        }
+        return embed;
+    }
 }
 exports.SolicitacaoEmbedBuilder = SolicitacaoEmbedBuilder;
 //# sourceMappingURL=solicitacaoEmbed.js.map
