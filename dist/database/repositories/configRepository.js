@@ -15,6 +15,8 @@ const CAMPOS_EDITAVEIS = [
     'canal_logs_id',
     'canal_acoes_negadas_id',
     'canal_acoes_negadas_guild_policia_id',
+    'canal_ocorrencias_id',
+    'canal_ocorrencias_guild_policia_id',
     'canal_painel_avisos_id',
     'canal_avisos_policia_id',
     'painel_avisos_msg_id',

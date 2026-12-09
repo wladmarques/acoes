@@ -746,6 +746,24 @@
             </div>
             <div class="form-row">
               <div class="form-group">
+                <label>Canal de Registro de Ocorrência (ID) — Servidor Principal</label>
+                <div class="canal-test-row">
+                <input type="text" id="cfg-ch-ocorrencias" class="form-control">
+                <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-ocorrencias" onclick="testarCanal('cfg-ch-ocorrencias')" title="Testar se o bot consegue postar neste canal">🔎</button>
+              </div>
+                <small style="color: var(--text-muted);">Recebe o registro de ocorrência (ação cancelada por falta/desrespeito) com menção ao jogador.</small>
+              </div>
+              <div class="form-group">
+                <label>Canal de Registro de Ocorrência (ID) — Discord da Polícia</label>
+                <div class="canal-test-row">
+                <input type="text" id="cfg-ch-ocorrencias-policia" class="form-control">
+                <button type="button" class="btn btn-secondary btn-test-canal" id="btn-test-cfg-ch-ocorrencias-policia" onclick="testarCanal('cfg-ch-ocorrencias-policia')" title="Testar se o bot consegue postar neste canal">🔎</button>
+              </div>
+                <small style="color: var(--text-muted);">Enquanto vazio, o registro sai no canal do card de aprovação (comportamento antigo).</small>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
                 <label>Canal do Painel de Avisos (ID)</label>
                 <div class="canal-test-row">
                 <input type="text" id="cfg-ch-painel-avisos" class="form-control" placeholder="Ex.: 1562836740429971518">
@@ -2508,6 +2526,8 @@
         document.getElementById('cfg-ch-logs').value = cfg.canal_logs_id || '';
         document.getElementById('cfg-ch-negadas').value = cfg.canal_acoes_negadas_id || '';
         document.getElementById('cfg-ch-negadas-policia').value = cfg.canal_acoes_negadas_guild_policia_id || '';
+        document.getElementById('cfg-ch-ocorrencias').value = cfg.canal_ocorrencias_id || '';
+        document.getElementById('cfg-ch-ocorrencias-policia').value = cfg.canal_ocorrencias_guild_policia_id || '';
         document.getElementById('cfg-ch-painel-avisos').value = cfg.canal_painel_avisos_id || '';
         document.getElementById('cfg-ch-avisos').value = cfg.canal_avisos_policia_id || '';
         document.getElementById('cfg-timezone').value = cfg.timezone || 'America/Belem';
@@ -2578,6 +2598,8 @@
         canal_logs_id: document.getElementById('cfg-ch-logs').value.trim() || null,
         canal_acoes_negadas_id: document.getElementById('cfg-ch-negadas').value.trim() || null,
         canal_acoes_negadas_guild_policia_id: document.getElementById('cfg-ch-negadas-policia').value.trim() || null,
+        canal_ocorrencias_id: document.getElementById('cfg-ch-ocorrencias').value.trim() || null,
+        canal_ocorrencias_guild_policia_id: document.getElementById('cfg-ch-ocorrencias-policia').value.trim() || null,
         canal_painel_avisos_id: document.getElementById('cfg-ch-painel-avisos').value.trim() || null,
         canal_avisos_policia_id: document.getElementById('cfg-ch-avisos').value.trim() || null,
         timezone: document.getElementById('cfg-timezone').value.trim(),

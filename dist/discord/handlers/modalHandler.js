@@ -186,25 +186,53 @@ class ModalHandler {
                         logger_1.logger.warn('[OCORRÊNCIA] Não foi possível atualizar a mensagem da ação aprovada:', e);
                     }
                 }
-                // 2.2. Publica o registro da ocorrência no canal (com o print, se enviado)
+                // 2.2. Publica o registro da ocorrência nos canais "Registro de Ocorrência"
+                // (polícia + principal, se configurados no painel). Enquanto o canal da polícia
+                // estiver vazio, mantém o comportamento antigo: registro no canal do card de
+                // aprovação (em reply à aprovação).
                 let linkRegistro = '';
                 try {
                     const config = await configRepository_1.ConfigRepository.obterConfig(guild.id);
-                    const canal = msgAprovada?.channel ??
-                        (config.canal_notificacoes_decisoes_id
-                            ? await interaction.client.channels.fetch(config.canal_notificacoes_decisoes_id).catch(() => null)
-                            : null);
-                    if (canal && canal.isSendable()) {
-                        const nomeArquivo = evidencia ? (0, ocorrenciaDiscord_1.nomeArquivoSeguro)(evidencia, `ocorrencia_${oc.id}`) : undefined;
-                        const enviada = await canal.send({
-                            content: `<@${oc.jogador_id}>`,
-                            embeds: [(0, ocorrenciaDiscord_1.embedOcorrencia)(oc, !!resultado.acaoCancelada, nomeArquivo)],
-                            files: evidencia && nomeArquivo ? [{ attachment: evidencia.url, name: nomeArquivo }] : [],
-                            allowedMentions: { users: [oc.jogador_id] },
-                            ...(msgAprovada ? { reply: { messageReference: msgAprovada.id, failIfNotExists: false } } : {})
+                    const nomeArquivo = evidencia ? (0, ocorrenciaDiscord_1.nomeArquivoSeguro)(evidencia, `ocorrencia_${oc.id}`) : undefined;
+                    const baseOpts = () => ({
+                        content: `<@${oc.jogador_id}>`,
+                        embeds: [(0, ocorrenciaDiscord_1.embedOcorrencia)(oc, !!resultado.acaoCancelada, nomeArquivo)],
+                        files: evidencia && nomeArquivo ? [{ attachment: evidencia.url, name: nomeArquivo }] : [],
+                        allowedMentions: { users: [oc.jogador_id] }
+                    });
+                    // Polícia: canal dedicado (fallback: canal do card de aprovação)
+                    const canalPolId = String(config.canal_ocorrencias_guild_policia_id || '').trim();
+                    let canalPol = canalPolId
+                        ? await interaction.client.channels.fetch(canalPolId).catch(() => null)
+                        : null;
+                    if (!canalPol) {
+                        canalPol = msgAprovada?.channel ||
+                            (config.canal_notificacoes_decisoes_id
+                                ? await interaction.client.channels.fetch(config.canal_notificacoes_decisoes_id).catch(() => null)
+                                : null);
+                    }
+                    if (canalPol && canalPol.isSendable()) {
+                        const noCanalDaAprovacao = !!(msgAprovada && msgAprovada.channel && canalPol.id === msgAprovada.channel.id);
+                        const enviada = await canalPol.send({
+                            ...baseOpts(),
+                            ...(noCanalDaAprovacao && msgAprovada ? { reply: { messageReference: msgAprovada.id, failIfNotExists: false } } : {})
                         });
                         linkRegistro = enviada.url;
                         await ocorrenciaService_1.OcorrenciaService.definirMensagemUrl(oc.id, enviada.url);
+                    }
+                    // Principal: canal dedicado (a cidade fica sabendo da ocorrência)
+                    const canalPrincId = String(config.canal_ocorrencias_id || '').trim();
+                    if (canalPrincId) {
+                        const canalPrinc = await interaction.client.channels.fetch(canalPrincId).catch(() => null);
+                        if (canalPrinc && canalPrinc.isSendable()) {
+                            await canalPrinc.send(baseOpts());
+                        }
+                        else {
+                            logger_1.logger.warn(`[OCORRÊNCIA] #${oc.id}: canal de registro do principal (${canalPrincId}) não encontrado ou sem permissão — sem aviso à cidade.`);
+                        }
+                    }
+                    if (!linkRegistro) {
+                        logger_1.logger.warn(`[OCORRÊNCIA] #${oc.id}: nenhum canal de registro disponível — a ocorrência ficou registrada apenas no banco/painel.`);
                     }
                 }
                 catch (e) {
