@@ -472,7 +472,7 @@ class ButtonHandler {
      * V2: exibe o PASSO 2 (ações do porte, paginado). Cada exibição gera um novo
      * timestamp de validade (5 min) para o passo — inclusive ao voltar/paginar.
      */
-    static async mostrarPassoAcoes(interaction, porte, pagina, cfg) {
+    static async mostrarPassoAcoes(interaction, porte, pagina, cfg, avatarUrl = null) {
         const acoes = await acoesRepository_1.AcoesRepository.listarAtivas();
         const livres = await horariosRepository_1.HorariosRepository.listarParaJogadores(cfg, { apenasDisponiveis: true });
         const vagasPorAcao = {};
@@ -487,12 +487,13 @@ class ButtonHandler {
             acoes: doPorte,
             pagina,
             ts: agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora(),
-            timezone: cfg.timezone
+            timezone: cfg.timezone,
+            avatarUrl
         });
         await ephemeralCleaner_1.responderNoLugar(interaction, { components: [passo.container] });
     }
     /** V2: exibe o PASSO 3 (horários da ação, paginado, ocupados desabilitados). */
-    static async mostrarPassoHorarios(interaction, acaoId, pagina, cfg) {
+    static async mostrarPassoHorarios(interaction, acaoId, pagina, cfg, avatarUrl = null) {
         const acao = await acoesRepository_1.AcoesRepository.buscarPorId(acaoId);
         if (!acao) {
             await ephemeralCleaner_1.responderNoLugar(interaction, {
@@ -509,7 +510,8 @@ class ButtonHandler {
             horarios,
             pagina,
             ts: agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora(),
-            timezone: cfg.timezone
+            timezone: cfg.timezone,
+            avatarUrl
         });
         await ephemeralCleaner_1.responderNoLugar(interaction, { components: [passo.container] });
     }
@@ -530,6 +532,10 @@ class ButtonHandler {
     static async tratarFluxoAgendamento(interaction, customId) {
         const { guild } = interaction;
         const cfg = await configRepository_1.ConfigRepository.obterConfig(guild.id);
+        // Logo da cidade nos cards do fluxo = avatar do bot (estilo 2.png)
+        const avatarUrl = (interaction.client?.user && typeof interaction.client.user.displayAvatarURL === 'function')
+            ? interaction.client.user.displayAvatarURL()
+            : null;
         // Chave mestra (Painel Web): com agendamentos pausados o fluxo inteiro trava
         if (Number(cfg.marcar_acoes_no_discord ?? 1) === 0) {
             await ephemeralCleaner_1.responderNoLugar(interaction, {
@@ -546,7 +552,7 @@ class ButtonHandler {
         // Início (botão do card público) ou reinício (card de passo expirado)
         if (customId === 'agendar_iniciar' || customId === 'agendar_reiniciar') {
             const livres = await this.contarVagasPorPorte(cfg);
-            const passo = agendamentoEmbed_1.AgendamentoEmbedBuilder.buildPassoPorte(cfg, livres, agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora());
+            const passo = agendamentoEmbed_1.AgendamentoEmbedBuilder.buildPassoPorte(cfg, livres, agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora(), avatarUrl);
             await ephemeralCleaner_1.responderNoLugar(interaction, { components: [passo.container] });
             return;
         }
@@ -554,32 +560,32 @@ class ButtonHandler {
         if (m) {
             if (agendamentoEmbed_1.AgendamentoEmbedBuilder.expirado(parseInt(m[2], 10)))
                 return mostrarExpirado();
-            return this.mostrarPassoAcoes(interaction, m[1], 1, cfg);
+            return this.mostrarPassoAcoes(interaction, m[1], 1, cfg, avatarUrl);
         }
         m = customId.match(/^agendar_acoes_(PEQUENO|MEDIO|GRANDE)_(\d+)_(\d+)$/);
         if (m) {
             if (agendamentoEmbed_1.AgendamentoEmbedBuilder.expirado(parseInt(m[3], 10)))
                 return mostrarExpirado();
-            return this.mostrarPassoAcoes(interaction, m[1], parseInt(m[2], 10), cfg);
+            return this.mostrarPassoAcoes(interaction, m[1], parseInt(m[2], 10), cfg, avatarUrl);
         }
         m = customId.match(/^agendar_escolher_acao_(\d+)_(PEQUENO|MEDIO|GRANDE)_(\d+)$/);
         if (m) {
             if (agendamentoEmbed_1.AgendamentoEmbedBuilder.expirado(parseInt(m[3], 10)))
                 return mostrarExpirado();
-            return this.mostrarPassoHorarios(interaction, parseInt(m[1], 10), 1, cfg);
+            return this.mostrarPassoHorarios(interaction, parseInt(m[1], 10), 1, cfg, avatarUrl);
         }
         m = customId.match(/^agendar_horarios_(\d+)_(PEQUENO|MEDIO|GRANDE)_(\d+)_(\d+)$/);
         if (m) {
             if (agendamentoEmbed_1.AgendamentoEmbedBuilder.expirado(parseInt(m[4], 10)))
                 return mostrarExpirado();
-            return this.mostrarPassoHorarios(interaction, parseInt(m[1], 10), parseInt(m[3], 10), cfg);
+            return this.mostrarPassoHorarios(interaction, parseInt(m[1], 10), parseInt(m[3], 10), cfg, avatarUrl);
         }
         m = customId.match(/^agendar_voltar_1_(\d+)$/);
         if (m) {
             if (agendamentoEmbed_1.AgendamentoEmbedBuilder.expirado(parseInt(m[1], 10)))
                 return mostrarExpirado();
             const livres = await this.contarVagasPorPorte(cfg);
-            const passo = agendamentoEmbed_1.AgendamentoEmbedBuilder.buildPassoPorte(cfg, livres, agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora());
+            const passo = agendamentoEmbed_1.AgendamentoEmbedBuilder.buildPassoPorte(cfg, livres, agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora(), avatarUrl);
             await ephemeralCleaner_1.responderNoLugar(interaction, { components: [passo.container] });
             return;
         }
@@ -590,7 +596,7 @@ class ButtonHandler {
             const acao = await acoesRepository_1.AcoesRepository.buscarPorId(parseInt(m[1], 10));
             if (!acao)
                 return mostrarExpirado();
-            return this.mostrarPassoAcoes(interaction, acao.porte || 'MEDIO', 1, cfg);
+            return this.mostrarPassoAcoes(interaction, acao.porte || 'MEDIO', 1, cfg, avatarUrl);
         }
         m = customId.match(/^agendar_escolher_horario_(\d+)_(\d+)$/);
         if (m) {
