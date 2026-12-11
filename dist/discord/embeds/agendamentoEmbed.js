@@ -25,8 +25,8 @@ const painelEmbed_1 = require("./painelEmbed");
  */
 /** Validade de cada passo do fluxo (segundos). */
 exports.AGENDAR_VALIDADE_SEG = 300;
-const POR_PAGINA_ACACOES = 5;
-const POR_PAGINA_HORARIOS = 5;
+const POR_PAGINA_ACACOES = 3;
+const POR_PAGINA_HORARIOS = 3;
 /** Identidade da cidade (rodapé dos cartões do fluxo). */
 const IDENTIDADE = 'Agendamento de Ações | VANTUS © 2026 Todos os direitos reservados';
 function parseRegras(regrasJson) {
@@ -41,6 +41,10 @@ class AgendamentoEmbedBuilder {
     /** Timestamp (segundos) usado para ancorar a validade do passo. */
     static tsAgora() {
         return Math.floor(Date.now() / 1000);
+    }
+    /** Linha divisória entre blocos (estilo 2.png). */
+    static separador() {
+        return new discord_js_1.SeparatorBuilder().setDivider(true).setSpacing(2);
     }
     static expirado(ts) {
         return !ts || (Date.now() / 1000) > ts + exports.AGENDAR_VALIDADE_SEG;
@@ -113,7 +117,9 @@ class AgendamentoEmbedBuilder {
             ['MEDIO', '🟡', 'Médio Porte'],
             ['GRANDE', '🔴', 'Grande Porte']
         ];
-        for (const [porte, emoji, label] of portoes) {
+        portoes.forEach(([porte, emoji, label], i) => {
+            if (i > 0)
+                container.addSeparatorComponents(AgendamentoEmbedBuilder.separador());
             const n = livresPorPorte?.[porte] ?? 0;
             const btn = new discord_js_1.ButtonBuilder()
                 .setCustomId(`agendar_porte_${porte}_${ts}`)
@@ -125,7 +131,7 @@ class AgendamentoEmbedBuilder {
                 .addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(
                 `${emoji} **${label}**\n${n > 0 ? `✅ ${n} ${n === 1 ? 'vaga livre' : 'vagas livres'} no momento` : '❌ Sem vagas no momento'}`))
                 .setButtonAccessory(btn));
-        }
+        });
         container.addSeparatorComponents(new discord_js_1.SeparatorBuilder().setSpacing(2));
         container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(this.textoFinal()));
         return { container };
@@ -152,7 +158,9 @@ class AgendamentoEmbedBuilder {
                 ? 'Ações sem vagas livres no momento aparecem desabilitadas.'
                 : '⚠️ Nenhuma ação ativa neste tipo no momento. Clique em **Voltar** para escolher outro tipo.'
         ].join('\n')));
-        for (const a of itens) {
+        itens.forEach((a, i) => {
+            if (i > 0)
+                container.addSeparatorComponents(AgendamentoEmbedBuilder.separador());
             const regras = parseRegras(a.regras);
             const semVaga = (a.vagas ?? 0) === 0;
             const linhaVaga = semVaga
@@ -184,7 +192,7 @@ class AgendamentoEmbedBuilder {
             container.addSectionComponents(new discord_js_1.SectionBuilder()
                 .addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(texto))
                 .setButtonAccessory(btn));
-        }
+        });
         const inicio = (paginaSegura - 1) * POR_PAGINA_ACACOES + 1;
         const fim = Math.min(totalAcoes, paginaSegura * POR_PAGINA_ACACOES);
         const paginaExtra = totalAcoes > 0
@@ -240,7 +248,9 @@ class AgendamentoEmbedBuilder {
                 : '⚠️ Nenhum horário disponível no momento — todos estão agendados ou em análise.',
             `🔒 Esta ação fica reservada para você até ${reservaAte}.`
         ].join('\n')));
-        for (const h of itens) {
+        itens.forEach((h, i) => {
+            if (i > 0)
+                container.addSeparatorComponents(AgendamentoEmbedBuilder.separador());
             const st = this.statusHorario(h, timezone);
             const rotulo = `${timeUtils_1.TimeUtils.formatDatePtBr(h.data)} ${h.hora_inicio}`;
             const btn = new discord_js_1.ButtonBuilder()
@@ -253,7 +263,7 @@ class AgendamentoEmbedBuilder {
                 .addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(
                 `**${rotulo}** (${h.duracao} min)\nStatus: ${st.label}`))
                 .setButtonAccessory(btn));
-        }
+        });
         const inicio = total === 0 ? 0 : (paginaSegura - 1) * POR_PAGINA_HORARIOS + 1;
         const fim = Math.min(total, paginaSegura * POR_PAGINA_HORARIOS);
         const paginaExtra = total > 0
