@@ -87,7 +87,7 @@ async function subirEmojis({ token, guildId, diretorio = diretorioPadrao(), forc
             const b64 = fs.readFileSync(path.join(diretorio, arquivo)).toString('base64');
             const tipo = arquivo.toLowerCase().endsWith('.gif') ? 'image/gif'
                 : arquivo.toLowerCase().endsWith('.webp') ? 'image/webp' : 'image/png';
-            const criado = await api(token, 'PUT', `/guilds/${guildId}/emojis`, {
+            const criado = await api(token, 'POST', `/guilds/${guildId}/emojis`, {
                 name: nome,
                 image: `data:${tipo};base64,${b64}`,
             });
@@ -99,7 +99,7 @@ async function subirEmojis({ token, guildId, diretorio = diretorioPadrao(), forc
         catch (e) {
             resultado.falhou++;
             if (e.status === 403) {
-                throw new Error('o bot não tem a permissão "Gerenciar Emojis" neste servidor — conceda a permissão (ou cargo de admin) e rode de novo');
+                throw new Error('permissão insuficiente: o bot precisa de "Gerenciar Emojis" + "Criar Expressões" (ou cargo de admin) neste servidor — conceda e rode de novo');
             }
             resultado.erros.push(`${nome}: ${e.message}`);
             logger_1.logger.warn(`[EMOJIS] ❌ ${nome}: ${e.message}`);

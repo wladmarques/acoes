@@ -11,8 +11,8 @@ node scripts/subir-emojis.js                # usa o DISCORD_GUILD_ID do .env
 node scripts/subir-emojis.js <guildId>      # servidor específico
 node scripts/subir-emojis.js <guildId> --forcar   # substitui emojis com o mesmo nome
 ```
-Requisitos: `.env` com `DISCORD_TOKEN` (token do bot), o bot **no servidor** com a permissão
-**Gerenciar Emojis**. A execução é idempotente (pula o que já existe) e salva os códigos em
+Requisitos: `.env` com `DISCORD_TOKEN` (token do bot), o bot **no servidor** com as permissões
+**Gerenciar Emojis** + **Criar Expressões** (ou cargo de admin). A execução é idempotente (pula o que já existe) e salva os códigos em
 `emoji-codes.json` na raiz.
 
 ### Subir manualmente
