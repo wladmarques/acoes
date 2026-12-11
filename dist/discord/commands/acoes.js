@@ -21,7 +21,11 @@ async function execute(interaction) {
     const acoes = await acoesRepository_1.AcoesRepository.listarAtivas();
     const config = await configRepository_1.ConfigRepository.obterConfig(interaction.guildId);
     const horarios = await horariosRepository_1.HorariosRepository.listarParaJogadores(config);
-    const { embed, components } = painelEmbed_1.PainelEmbedBuilder.buildPainelPrincipal(acoes, horarios, config, await gradeRepository_1.GradeRepository.listar());
+    // Logo da cidade no card V2 = avatar do bot (mesma identidade do painel público)
+    const avatarUrl = (interaction.client?.user && typeof interaction.client.user.displayAvatarURL === 'function')
+        ? interaction.client.user.displayAvatarURL()
+        : undefined;
+    const { embed, components } = painelEmbed_1.PainelEmbedBuilder.buildPainelPrincipal(acoes, horarios, config, await gradeRepository_1.GradeRepository.listar(), { avatarUrl });
     await interaction.editReply({
         embeds: [embed],
         components: components

@@ -12,6 +12,7 @@ const acoesRepository_1 = require("../../database/repositories/acoesRepository")
 const configRepository_1 = require("../../database/repositories/configRepository");
 const solicitacaoEmbed_1 = require("../embeds/solicitacaoEmbed");
 const painelEmbed_1 = require("../embeds/painelEmbed");
+const agendamentoEmbed_1 = require("../embeds/agendamentoEmbed");
 const painelService_1 = require("../../services/painelService");
 const constants_1 = require("../../config/constants");
 const timeUtils_1 = require("../../utils/timeUtils");
@@ -150,49 +151,15 @@ class ButtonHandler {
             // acontece no modal — handler modal_quantidade_ no modalHandler).
             if (customId.startsWith('confirmar_agendamento_')) {
                 const horarioId = parseInt(customId.replace('confirmar_agendamento_', ''), 10);
-                // Chave mestra (Painel Web): agendamentos pausados não abrem nem o modal
-                const cfgPausa = await configRepository_1.ConfigRepository.obterConfig(guild.id);
-                if (Number(cfgPausa.marcar_acoes_no_discord ?? 1) === 0) {
-                    await interaction.reply({
-                        content: `${constants_1.EMOJIS.AVISO} Agendamentos estão pausados no momento: não é possível marcar ações pelo painel. Tente novamente mais tarde.`,
-                        flags: discord_js_1.MessageFlags.Ephemeral
-                    });
-                    return;
-                }
-                const horarioComAcao = await horariosRepository_1.HorariosRepository.buscarComAcao(horarioId);
-                if (!horarioComAcao) {
-                    await interaction.reply({
-                        content: `${constants_1.EMOJIS.ERRO} Horário não encontrado. Atualize o painel e tente novamente.`,
-                        flags: discord_js_1.MessageFlags.Ephemeral
-                    });
-                    return;
-                }
-                if (horarioComAcao.status !== 'DISPONIVEL') {
-                    await interaction.reply({
-                        content: `${constants_1.EMOJIS.AVISO} Este horário não está mais disponível. Status atual: ${constants_1.STATUS_TEXTO[horarioComAcao.status] || horarioComAcao.status}. Atualize o painel.`,
-                        flags: discord_js_1.MessageFlags.Ephemeral
-                    });
-                    return;
-                }
-                const acaoConfirm = await acoesRepository_1.AcoesRepository.buscarPorId(horarioComAcao.acao_id);
-                let regrasAcao = {};
-                try { regrasAcao = JSON.parse(acaoConfirm?.regras || '{}'); } catch { }
-                const minCriminosos = regrasAcao.min_criminosos || 1;
-                const maxCriminosos = regrasAcao.max_criminosos || 10;
-                // Modal: o jogador informa quantas pessoas participarão da ação
-                // (faixa mínima/máxima exibida como dica — validação final no envio)
-                const modal = new discord_js_1.ModalBuilder()
-                    .setCustomId(`modal_quantidade_${horarioId}`)
-                    .setTitle(`Quantidade de Pessoas — ${acaoConfirm?.nome || 'Ação'}`.slice(0, 45));
-                modal.addComponents(new discord_js_1.TextInputBuilder()
-                    .setCustomId(`quantidade_pessoas_${horarioId}`)
-                    .setLabel(`Quantas pessoas? (${minCriminosos} a ${maxCriminosos})`)
-                    .setPlaceholder(`${minCriminosos} - ${maxCriminosos}`)
-                    .setStyle(discord_js_1.TextInputStyle.Short)
-                    .setRequired(true)
-                    .setMinLength(1)
-                    .setMaxLength(3));
-                await interaction.showModal(modal);
+                await this.abrirModalQuantidade(interaction, horarioId, guild.id);
+                return;
+            }
+            // 4.1. JOGADOR: FLUXO V2 — AGENDAMENTO PASSO A PASSO (botões agendar_*)
+            // Wizard: tipo de ação (porte) → ação do porte → horários → modal de
+            // quantidade (fluxo existente). Cada passo tem validade REAL de 5 min:
+            // o timestamp de criação do passo vai embutido no custom_id (stateless).
+            if (customId.startsWith('agendar_')) {
+                await this.tratarFluxoAgendamento(interaction, customId);
                 return;
             }
             // 5. JOGADOR: Cancelar Diálogo de Seleção
@@ -433,6 +400,211 @@ class ButtonHandler {
                 logger_1.logger.warn('[BUTTON_HANDLER] Não foi possível notificar o jogador sobre o erro (a interação expirou ou a API do Discord está indisponível):', erroFallback?.message || erroFallback);
             }
         }
+    }
+    // =========================================================================
+    // FLUXO V2 — AGENDAMENTO PASSO A PASSO (wizard: tipo → ação → horário)
+    // =========================================================================
+    /**
+     * Abre o modal de quantidade de pessoas para o horário (compartilhado entre o
+     * fluxo clássico — botão "Confirmar" — e o fluxo V2). O envio da solicitação
+     * acontece no modal (handler modal_quantidade_ no modalHandler).
+     */
+    static async abrirModalQuantidade(interaction, horarioId, guildId) {
+        // Chave mestra (Painel Web): agendamentos pausados não abrem nem o modal
+        const cfgPausa = await configRepository_1.ConfigRepository.obterConfig(guildId);
+        if (Number(cfgPausa.marcar_acoes_no_discord ?? 1) === 0) {
+            await interaction.reply({
+                content: `${constants_1.EMOJIS.AVISO} Agendamentos estão pausados no momento: não é possível marcar ações pelo painel. Tente novamente mais tarde.`,
+                flags: discord_js_1.MessageFlags.Ephemeral
+            });
+            return;
+        }
+        const horarioComAcao = await horariosRepository_1.HorariosRepository.buscarComAcao(horarioId);
+        if (!horarioComAcao) {
+            await interaction.reply({
+                content: `${constants_1.EMOJIS.ERRO} Horário não encontrado. Atualize o painel e tente novamente.`,
+                flags: discord_js_1.MessageFlags.Ephemeral
+            });
+            return;
+        }
+        if (horarioComAcao.status !== 'DISPONIVEL') {
+            await interaction.reply({
+                content: `${constants_1.EMOJIS.AVISO} Este horário não está mais disponível. Status atual: ${constants_1.STATUS_TEXTO[horarioComAcao.status] || horarioComAcao.status}. Atualize o painel.`,
+                flags: discord_js_1.MessageFlags.Ephemeral
+            });
+            return;
+        }
+        const acaoConfirm = await acoesRepository_1.AcoesRepository.buscarPorId(horarioComAcao.acao_id);
+        let regrasAcao = {};
+        try { regrasAcao = JSON.parse(acaoConfirm?.regras || '{}'); } catch { }
+        const minCriminosos = regrasAcao.min_criminosos || 1;
+        const maxCriminosos = regrasAcao.max_criminosos || 10;
+        // Modal: o jogador informa quantas pessoas participarão da ação
+        // (faixa mínima/máxima exibida como dica — validação final no envio)
+        const modal = new discord_js_1.ModalBuilder()
+            .setCustomId(`modal_quantidade_${horarioId}`)
+            .setTitle(`Quantidade de Pessoas — ${acaoConfirm?.nome || 'Ação'}`.slice(0, 45));
+        modal.addComponents(new discord_js_1.TextInputBuilder()
+            .setCustomId(`quantidade_pessoas_${horarioId}`)
+            .setLabel(`Quantas pessoas? (${minCriminosos} a ${maxCriminosos})`)
+            .setPlaceholder(`${minCriminosos} - ${maxCriminosos}`)
+            .setStyle(discord_js_1.TextInputStyle.Short)
+            .setRequired(true)
+            .setMinLength(1)
+            .setMaxLength(3));
+        await interaction.showModal(modal);
+    }
+    /**
+     * V2: conta horários vigentes e DISPONIVEIS por porte — exatamente as mesmas
+     * regras que o jogador vê (antecedência mínima por porte e "somente hoje").
+     */
+    static async contarVagasPorPorte(cfg) {
+        const livres = { PEQUENO: 0, MEDIO: 0, GRANDE: 0 };
+        const horarios = await horariosRepository_1.HorariosRepository.listarParaJogadores(cfg, { apenasDisponiveis: true });
+        for (const h of horarios) {
+            const porte = h.acao_porte || 'MEDIO';
+            if (livres[porte] !== undefined)
+                livres[porte] += 1;
+        }
+        return livres;
+    }
+    /**
+     * V2: exibe o PASSO 2 (ações do porte, paginado). Cada exibição gera um novo
+     * timestamp de validade (5 min) para o passo — inclusive ao voltar/paginar.
+     */
+    static async mostrarPassoAcoes(interaction, porte, pagina, cfg) {
+        const acoes = await acoesRepository_1.AcoesRepository.listarAtivas();
+        const livres = await horariosRepository_1.HorariosRepository.listarParaJogadores(cfg, { apenasDisponiveis: true });
+        const vagasPorAcao = {};
+        for (const h of livres)
+            vagasPorAcao[h.acao_id] = (vagasPorAcao[h.acao_id] || 0) + 1;
+        const doPorte = acoes
+            .filter(a => (a.porte || 'MEDIO') === porte)
+            .map(a => ({ ...a, vagas: vagasPorAcao[a.id] || 0 }))
+            .sort((x, y) => (y.vagas - x.vagas) || String(x.nome).localeCompare(String(y.nome)));
+        const passo = agendamentoEmbed_1.AgendamentoEmbedBuilder.buildPassoAcoes({
+            porte,
+            acoes: doPorte,
+            pagina,
+            ts: agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora(),
+            timezone: cfg.timezone
+        });
+        await ephemeralCleaner_1.responderNoLugar(interaction, { embeds: [passo.embed], components: passo.components });
+    }
+    /** V2: exibe o PASSO 3 (horários da ação, paginado, ocupados desabilitados). */
+    static async mostrarPassoHorarios(interaction, acaoId, pagina, cfg) {
+        const acao = await acoesRepository_1.AcoesRepository.buscarPorId(acaoId);
+        if (!acao) {
+            await ephemeralCleaner_1.responderNoLugar(interaction, {
+                content: `${constants_1.EMOJIS.AVISO} Ação não encontrada. Clique em "Agendar Ação" no painel para recomeçar.`,
+                embeds: [],
+                components: []
+            });
+            return;
+        }
+        // Todos os horários vigentes da ação (inclusive ocupados — aparecem desabilitados)
+        const horarios = await horariosRepository_1.HorariosRepository.listarParaJogadores(cfg, { acaoId });
+        const passo = agendamentoEmbed_1.AgendamentoEmbedBuilder.buildPassoHorarios({
+            acao,
+            horarios,
+            pagina,
+            ts: agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora(),
+            timezone: cfg.timezone
+        });
+        await ephemeralCleaner_1.responderNoLugar(interaction, { embeds: [passo.embed], components: passo.components });
+    }
+    /**
+     * V2: roteador dos botões agendar_* do fluxo passo a passo.
+     * Formato dos custom_ids (stateless — o ts de criação do passo vai no ID):
+     *   agendar_iniciar                                   → começa no passo 1
+     *   agendar_reiniciar                                 → recomeça (card de expirado)
+     *   agendar_porte_{PORTE}_{ts}                        → passo 1 → 2
+     *   agendar_acoes_{PORTE}_{pagina}_{ts}               → paginação do passo 2
+     *   agendar_voltar_1_{ts}                             → passo 2 → 1
+     *   agendar_escolher_acao_{acaoId}_{PORTE}_{ts}       → passo 2 → 3
+     *   agendar_horarios_{acaoId}_{PORTE}_{pagina}_{ts}   → paginação do passo 3
+     *   agendar_voltar_2_{acaoId}_{ts}                    → passo 3 → 2
+     *   agendar_escolher_horario_{horarioId}_{ts}         → passo 3 → modal (fluxo existente)
+     * Expiração REAL de 5 min: clique com ts vencido → card vira "Passo expirado".
+     */
+    static async tratarFluxoAgendamento(interaction, customId) {
+        const { guild } = interaction;
+        const cfg = await configRepository_1.ConfigRepository.obterConfig(guild.id);
+        // Chave mestra (Painel Web): com agendamentos pausados o fluxo inteiro trava
+        if (Number(cfg.marcar_acoes_no_discord ?? 1) === 0) {
+            await ephemeralCleaner_1.responderNoLugar(interaction, {
+                content: `${constants_1.EMOJIS.AVISO} Agendamentos estão pausados no momento: não é possível marcar ações agora.`,
+                embeds: [],
+                components: []
+            });
+            return;
+        }
+        const mostrarExpirado = () => {
+            const passo = agendamentoEmbed_1.AgendamentoEmbedBuilder.buildPassoExpirado();
+            return ephemeralCleaner_1.responderNoLugar(interaction, { embeds: [passo.embed], components: passo.components });
+        };
+        // Início (botão do card público) ou reinício (card de passo expirado)
+        if (customId === 'agendar_iniciar' || customId === 'agendar_reiniciar') {
+            const livres = await this.contarVagasPorPorte(cfg);
+            const passo = agendamentoEmbed_1.AgendamentoEmbedBuilder.buildPassoPorte(cfg, livres, agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora());
+            await ephemeralCleaner_1.responderNoLugar(interaction, { embeds: [passo.embed], components: passo.components });
+            return;
+        }
+        let m = customId.match(/^agendar_porte_(PEQUENO|MEDIO|GRANDE)_(\d+)$/);
+        if (m) {
+            if (agendamentoEmbed_1.AgendamentoEmbedBuilder.expirado(parseInt(m[2], 10)))
+                return mostrarExpirado();
+            return this.mostrarPassoAcoes(interaction, m[1], 1, cfg);
+        }
+        m = customId.match(/^agendar_acoes_(PEQUENO|MEDIO|GRANDE)_(\d+)_(\d+)$/);
+        if (m) {
+            if (agendamentoEmbed_1.AgendamentoEmbedBuilder.expirado(parseInt(m[3], 10)))
+                return mostrarExpirado();
+            return this.mostrarPassoAcoes(interaction, m[1], parseInt(m[2], 10), cfg);
+        }
+        m = customId.match(/^agendar_escolher_acao_(\d+)_(PEQUENO|MEDIO|GRANDE)_(\d+)$/);
+        if (m) {
+            if (agendamentoEmbed_1.AgendamentoEmbedBuilder.expirado(parseInt(m[3], 10)))
+                return mostrarExpirado();
+            return this.mostrarPassoHorarios(interaction, parseInt(m[1], 10), 1, cfg);
+        }
+        m = customId.match(/^agendar_horarios_(\d+)_(PEQUENO|MEDIO|GRANDE)_(\d+)_(\d+)$/);
+        if (m) {
+            if (agendamentoEmbed_1.AgendamentoEmbedBuilder.expirado(parseInt(m[4], 10)))
+                return mostrarExpirado();
+            return this.mostrarPassoHorarios(interaction, parseInt(m[1], 10), parseInt(m[3], 10), cfg);
+        }
+        m = customId.match(/^agendar_voltar_1_(\d+)$/);
+        if (m) {
+            if (agendamentoEmbed_1.AgendamentoEmbedBuilder.expirado(parseInt(m[1], 10)))
+                return mostrarExpirado();
+            const livres = await this.contarVagasPorPorte(cfg);
+            const passo = agendamentoEmbed_1.AgendamentoEmbedBuilder.buildPassoPorte(cfg, livres, agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora());
+            await ephemeralCleaner_1.responderNoLugar(interaction, { embeds: [passo.embed], components: passo.components });
+            return;
+        }
+        m = customId.match(/^agendar_voltar_2_(\d+)_(\d+)$/);
+        if (m) {
+            if (agendamentoEmbed_1.AgendamentoEmbedBuilder.expirado(parseInt(m[2], 10)))
+                return mostrarExpirado();
+            const acao = await acoesRepository_1.AcoesRepository.buscarPorId(parseInt(m[1], 10));
+            if (!acao)
+                return mostrarExpirado();
+            return this.mostrarPassoAcoes(interaction, acao.porte || 'MEDIO', 1, cfg);
+        }
+        m = customId.match(/^agendar_escolher_horario_(\d+)_(\d+)$/);
+        if (m) {
+            if (agendamentoEmbed_1.AgendamentoEmbedBuilder.expirado(parseInt(m[2], 10)))
+                return mostrarExpirado();
+            // Travamento real do horário: mesmo modal/validação do fluxo clássico
+            return this.abrirModalQuantidade(interaction, parseInt(m[1], 10), guild.id);
+        }
+        // agendar_* não reconhecido — cartão desatualizado
+        await ephemeralCleaner_1.responderNoLugar(interaction, {
+            content: `${constants_1.EMOJIS.AVISO} Botão desatualizado. Clique em "Agendar Ação" no painel para recomeçar.`,
+            embeds: [],
+            components: []
+        });
     }
 }
 exports.ButtonHandler = ButtonHandler;
