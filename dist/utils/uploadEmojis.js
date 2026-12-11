@@ -11,6 +11,7 @@ exports.subirEmojis = subirEmojis;
 const fs = require("fs");
 const path = require("path");
 const logger_1 = require("./logger");
+const emojiCodes_1 = require("./emojiCodes");
 const API = 'https://discord.com/api/v10';
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 /** Diretório padrão: <raiz do repo>/assets/emojis (a partir de dist/utils). */
@@ -106,6 +107,9 @@ async function subirEmojis({ token, guildId, diretorio = diretorioPadrao(), forc
         }
     }
     logger_1.logger.info(`[EMOJIS] Resumo: ${resultado.criou} criados • ${resultado.jaExiste} já existiam • ${resultado.falhou} falhas`);
+    if (Object.keys(resultado.tabela).length > 0 && emojiCodes_1.salvar(resultado.tabela)) {
+        logger_1.logger.info(`[EMOJIS] Códigos persistidos em ${emojiCodes_1.caminhoJson()} — os cards do bot passam a usá-los.`);
+    }
     return resultado;
 }
 //# sourceMappingURL=uploadEmojis.js.map
