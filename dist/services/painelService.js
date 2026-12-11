@@ -33,8 +33,9 @@ class PainelService {
         const avatarUrl = (client?.user && typeof client.user.displayAvatarURL === 'function')
             ? client.user.displayAvatarURL()
             : undefined;
-        const { embed, components } = painelEmbed_1.PainelEmbedBuilder.buildPainelPrincipal(acoes, horarios, config, await gradeRepository_1.GradeRepository.listar(), { avatarUrl });
-        return { config, canal, embed, components };
+        // Card V2 em Components v2 (Container): botões dentro do card (ref 1.png)
+        const { container, description } = painelEmbed_1.PainelEmbedBuilder.buildPainelPrincipal(acoes, horarios, config, await gradeRepository_1.GradeRepository.listar(), { avatarUrl });
+        return { config, canal, container, description };
     }
     /**
      * Publica ou edita a mensagem persistente do painel público no canal configurado.
@@ -59,7 +60,7 @@ class PainelService {
             try {
                 const msg = await painel.canal.messages.fetch(painel.config.painel_publico_msg_id);
                 if (msg) {
-                    await msg.edit({ embeds: [painel.embed], components: painel.components });
+                    await msg.edit({ components: [painel.container] });
                     mensagemAtualizada = true;
                     logger_1.logger.info(`[PAINEL] Mensagem existente #${painel.config.painel_publico_msg_id} atualizada com sucesso.`);
                 }
@@ -70,11 +71,11 @@ class PainelService {
             }
         }
         if (!mensagemAtualizada) {
-            const novaMsg = await painel.canal.send({ embeds: [painel.embed], components: painel.components });
+            const novaMsg = await painel.canal.send({ components: [painel.container] });
             await configRepository_1.ConfigRepository.atualizarConfig(guildId, { painel_publico_msg_id: novaMsg.id });
             logger_1.logger.info(`[PAINEL] Novo painel publicado com sucesso! ID da mensagem: ${novaMsg.id}`);
         }
-        this.ultimaDescricao.set(guildId, painel.embed.toJSON().description);
+        this.ultimaDescricao.set(guildId, painel.description);
     }
     /**
      * Auto-atualização: recalcula o painel e republica APENAS se algo mudou
@@ -86,7 +87,7 @@ class PainelService {
             const painel = await this.montarPainel(client, guildId);
             if (!painel)
                 return false;
-            const descricao = painel.embed.toJSON().description;
+            const descricao = painel.description;
             const anterior = this.ultimaDescricao.get(guildId);
             if (anterior !== undefined && anterior === descricao) {
                 // Conteúdo idêntico: não reedita a mensagem à toa. Verifica apenas

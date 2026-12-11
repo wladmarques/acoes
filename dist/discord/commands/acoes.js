@@ -25,10 +25,9 @@ async function execute(interaction) {
     const avatarUrl = (interaction.client?.user && typeof interaction.client.user.displayAvatarURL === 'function')
         ? interaction.client.user.displayAvatarURL()
         : undefined;
-    const { embed, components } = painelEmbed_1.PainelEmbedBuilder.buildPainelPrincipal(acoes, horarios, config, await gradeRepository_1.GradeRepository.listar(), { avatarUrl });
+    const { container } = painelEmbed_1.PainelEmbedBuilder.buildPainelPrincipal(acoes, horarios, config, await gradeRepository_1.GradeRepository.listar(), { avatarUrl });
     await interaction.editReply({
-        embeds: [embed],
-        components: components
+        components: [container]
     });
 }
 //# sourceMappingURL=acoes.js.map

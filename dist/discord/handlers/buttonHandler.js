@@ -489,7 +489,7 @@ class ButtonHandler {
             ts: agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora(),
             timezone: cfg.timezone
         });
-        await ephemeralCleaner_1.responderNoLugar(interaction, { embeds: [passo.embed], components: passo.components });
+        await ephemeralCleaner_1.responderNoLugar(interaction, { components: [passo.container] });
     }
     /** V2: exibe o PASSO 3 (horários da ação, paginado, ocupados desabilitados). */
     static async mostrarPassoHorarios(interaction, acaoId, pagina, cfg) {
@@ -511,7 +511,7 @@ class ButtonHandler {
             ts: agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora(),
             timezone: cfg.timezone
         });
-        await ephemeralCleaner_1.responderNoLugar(interaction, { embeds: [passo.embed], components: passo.components });
+        await ephemeralCleaner_1.responderNoLugar(interaction, { components: [passo.container] });
     }
     /**
      * V2: roteador dos botões agendar_* do fluxo passo a passo.
@@ -541,13 +541,13 @@ class ButtonHandler {
         }
         const mostrarExpirado = () => {
             const passo = agendamentoEmbed_1.AgendamentoEmbedBuilder.buildPassoExpirado();
-            return ephemeralCleaner_1.responderNoLugar(interaction, { embeds: [passo.embed], components: passo.components });
+            return ephemeralCleaner_1.responderNoLugar(interaction, { components: [passo.container] });
         };
         // Início (botão do card público) ou reinício (card de passo expirado)
         if (customId === 'agendar_iniciar' || customId === 'agendar_reiniciar') {
             const livres = await this.contarVagasPorPorte(cfg);
             const passo = agendamentoEmbed_1.AgendamentoEmbedBuilder.buildPassoPorte(cfg, livres, agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora());
-            await ephemeralCleaner_1.responderNoLugar(interaction, { embeds: [passo.embed], components: passo.components });
+            await ephemeralCleaner_1.responderNoLugar(interaction, { components: [passo.container] });
             return;
         }
         let m = customId.match(/^agendar_porte_(PEQUENO|MEDIO|GRANDE)_(\d+)$/);
@@ -580,7 +580,7 @@ class ButtonHandler {
                 return mostrarExpirado();
             const livres = await this.contarVagasPorPorte(cfg);
             const passo = agendamentoEmbed_1.AgendamentoEmbedBuilder.buildPassoPorte(cfg, livres, agendamentoEmbed_1.AgendamentoEmbedBuilder.tsAgora());
-            await ephemeralCleaner_1.responderNoLugar(interaction, { embeds: [passo.embed], components: passo.components });
+            await ephemeralCleaner_1.responderNoLugar(interaction, { components: [passo.container] });
             return;
         }
         m = customId.match(/^agendar_voltar_2_(\d+)_(\d+)$/);
