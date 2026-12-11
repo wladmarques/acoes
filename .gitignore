@@ -20,3 +20,11 @@ squarecloud-upload.zip
 # Logs e temporários
 *.log
 .DS_Store
+
+emoji-codes.json
+
+# working dirs de geração (não versionar)
+download/
+emojis-custom.zip
+emojis-modernos.zip
+emojis-modernos/
