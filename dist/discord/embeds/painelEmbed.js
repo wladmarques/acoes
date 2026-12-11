@@ -2,18 +2,19 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PainelEmbedBuilder = void 0;
 const discord_js_1 = require("discord.js");
+const emojiCodes_1 = require("../../utils/emojiCodes");
 /** Identidade da cidade no rodapé (mantida entre o painel público e o fluxo V2). */
 const IDENTIDADE = 'Agendamento de Ações | VANTUS © 2026 Todos os direitos reservados';
 class PainelEmbedBuilder {
     static getPorteEmoji(porte) {
         switch (porte) {
             case 'GRANDE':
-                return '🔴';
+                return emojiCodes_1.E('porte_grande');
             case 'PEQUENO':
-                return '🟢';
+                return emojiCodes_1.E('porte_pequeno');
             case 'MEDIO':
             default:
-                return '🟡';
+                return emojiCodes_1.E('porte_medio');
         }
     }
     static getPorteLabel(porte) {
@@ -71,18 +72,18 @@ class PainelEmbedBuilder {
         container.addActionRowComponents(new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
             .setCustomId('agendar_iniciar')
             .setLabel('Agendar Ação')
-            .setEmoji('📅')
+            .setEmoji(emojiCodes_1.E('calendario'))
             .setStyle(discord_js_1.ButtonStyle.Secondary)
             .setDisabled(!marcacaoAtiva)));
         // Linha 2: botões de consulta mantidos do painel antigo
         container.addActionRowComponents(new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
             .setCustomId('painel_meus_pedidos')
             .setLabel('Minhas Solicitações')
-            .setEmoji('📋')
+            .setEmoji(emojiCodes_1.E('clipboard'))
             .setStyle(discord_js_1.ButtonStyle.Secondary), new discord_js_1.ButtonBuilder()
             .setCustomId('painel_atualizar')
             .setLabel('Atualizar Painel')
-            .setEmoji('🔄')
+            .setEmoji(emojiCodes_1.E('refresh'))
             .setStyle(discord_js_1.ButtonStyle.Secondary)));
         // Identidade da cidade no rodapé do card
         container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(`*${IDENTIDADE}*`));

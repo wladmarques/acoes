@@ -4,6 +4,7 @@ exports.AgendamentoEmbedBuilder = exports.AGENDAR_VALIDADE_SEG = void 0;
 const discord_js_1 = require("discord.js");
 const constants_1 = require("../../config/constants");
 const timeUtils_1 = require("../../utils/timeUtils");
+const emojiCodes_1 = require("../../utils/emojiCodes");
 const painelEmbed_1 = require("./painelEmbed");
 /**
  * FLUXO V2 DE AGENDAMENTO (passo a passo, estilo "wizard") — Components v2
@@ -53,14 +54,14 @@ class AgendamentoEmbedBuilder {
     static textoFinal(paginaExtra = '') {
         return [
             paginaExtra,
-            `⏳ *Este passo expira em **5 minutos**.*`,
+            `${emojiCodes_1.E('ampulheta')} *Este passo expira em **5 minutos**.*`,
             `*${IDENTIDADE}*`
         ].filter(Boolean).join('\n\n');
     }
     /** Cabeçalho padrão dos passos (estilo 2.png): título + subtítulo + logo. */
     static cabecalho(subtitulo, linhaExtra, avatarUrl) {
         const texto = [
-            '📅 **Agendar Nova Ação**',
+            `${emojiCodes_1.E('calendario')} **Agendar Nova Ação**`,
             '',
             `**${subtitulo}**`,
             linhaExtra
@@ -89,12 +90,12 @@ class AgendamentoEmbedBuilder {
         try {
             const inicio = timeUtils_1.TimeUtils.parseDateAndTime(h.data, h.hora_inicio, timezone);
             if (inicio.getTime() < Date.now())
-                return { label: '🔒 Encerrado', ok: false };
+                return { label: `${emojiCodes_1.E('cadeado')} Encerrado`, ok: false };
         }
         catch { }
         if (h.status === 'DISPONIVEL')
-            return { label: '✅ Disponível', ok: true };
-        return { label: '🔒 Ocupado', ok: false };
+            return { label: `${emojiCodes_1.E('check')} Disponível`, ok: true };
+        return { label: `${emojiCodes_1.E('cadeado')} Ocupado`, ok: false };
     }
     /** Container base do fluxo (borda vermelha VANTUS). */
     static novoContainer(cor = 0xEF4444) {
@@ -109,13 +110,13 @@ class AgendamentoEmbedBuilder {
         container.addSectionComponents(this.cabecalho('Passo 1/3: Escolha o tipo de ação', null, avatarUrl));
         container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent([
             this.linhaJanela(config),
-            `⏱ **Antecedência mínima:** 🟢 **${config?.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • 🟡 **${config?.antecedencia_medio_minutos ?? 60} min** (Médio) • 🔴 **${config?.antecedencia_grande_minutos ?? 60} min** (Grande)`,
-            `📊 **Vagas abertas no momento:** 🟢 ${livresPorPorte?.PEQUENO ?? 0} • 🟡 ${livresPorPorte?.MEDIO ?? 0} • 🔴 ${livresPorPorte?.GRANDE ?? 0}`
+            `${emojiCodes_1.E('cronometro')} **Antecedência mínima:** ${emojiCodes_1.E('porte_pequeno')} **${config?.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • ${emojiCodes_1.E('porte_medio')} **${config?.antecedencia_medio_minutos ?? 60} min** (Médio) • ${emojiCodes_1.E('porte_grande')} **${config?.antecedencia_grande_minutos ?? 60} min** (Grande)**`,
+            `${emojiCodes_1.E('grafico')} **Vagas abertas no momento:** ${emojiCodes_1.E('porte_pequeno')} ${livresPorPorte?.PEQUENO ?? 0} • ${emojiCodes_1.E('porte_medio')} ${livresPorPorte?.MEDIO ?? 0} • ${emojiCodes_1.E('porte_grande')} ${livresPorPorte?.GRANDE ?? 0}`
         ].join('\n')));
         const portoes = [
-            ['PEQUENO', '🟢', 'Pequeno Porte'],
-            ['MEDIO', '🟡', 'Médio Porte'],
-            ['GRANDE', '🔴', 'Grande Porte']
+            ['PEQUENO', emojiCodes_1.E('porte_pequeno'), 'Pequeno Porte'],
+            ['MEDIO', emojiCodes_1.E('porte_medio'), 'Médio Porte'],
+            ['GRANDE', emojiCodes_1.E('porte_grande'), 'Grande Porte']
         ];
         portoes.forEach(([porte, emoji, label], i) => {
             if (i > 0)
@@ -129,7 +130,7 @@ class AgendamentoEmbedBuilder {
                 .setDisabled(n === 0);
             container.addSectionComponents(new discord_js_1.SectionBuilder()
                 .addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(
-                `${emoji} **${label}**\n${n > 0 ? `✅ ${n} ${n === 1 ? 'vaga livre' : 'vagas livres'} no momento` : '❌ Sem vagas no momento'}`))
+                `${emoji} **${label}**\n${n > 0 ? `${emojiCodes_1.E('check')} ${n} ${n === 1 ? 'vaga livre' : 'vagas livres'} no momento` : `${emojiCodes_1.E('x_mark')} Sem vagas no momento`}`))
                 .setButtonAccessory(btn));
         });
         container.addSeparatorComponents(new discord_js_1.SeparatorBuilder().setSpacing(2));
@@ -153,10 +154,10 @@ class AgendamentoEmbedBuilder {
         // Header da seção de ações (2.png: "Ações disponíveis — Grande")
         // (sem separador aqui: o container tem teto de 10 componentes com 5 blocos/página)
         container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent([
-            `📋 **Ações disponíveis — ${label}**`,
+            `${emojiCodes_1.E('clipboard')} **Ações disponíveis — ${label}**`,
             totalAcoes > 0
                 ? 'Ações sem vagas livres no momento aparecem desabilitadas.'
-                : '⚠️ Nenhuma ação ativa neste tipo no momento. Clique em **Voltar** para escolher outro tipo.'
+                : `${emojiCodes_1.E('alerta')} Nenhuma ação ativa neste tipo no momento. Clique em **Voltar** para escolher outro tipo.`
         ].join('\n')));
         itens.forEach((a, i) => {
             if (i > 0)
@@ -164,8 +165,8 @@ class AgendamentoEmbedBuilder {
             const regras = parseRegras(a.regras);
             const semVaga = (a.vagas ?? 0) === 0;
             const linhaVaga = semVaga
-                ? '⚠️ **Sem vagas no momento**'
-                : `✅ **${a.vagas} ${a.vagas === 1 ? 'vaga livre' : 'vagas livres'}**`;
+                ? `${emojiCodes_1.E('alerta')} **Sem vagas no momento**`
+                : `${emojiCodes_1.E('check')} **${a.vagas} ${a.vagas === 1 ? 'vaga livre' : 'vagas livres'}**`;
             const corpo = [
                 `Pessoas: ${regras.min_criminosos ?? 1} a ${regras.max_criminosos ?? 10}`,
                 `Polícia: ${regras.min_policiais ?? 1} a ${regras.max_policiais ?? 10}${regras.proporcao && regras.proporcao !== 'Livre' ? ` (${regras.proporcao})` : ''}`,
@@ -176,7 +177,7 @@ class AgendamentoEmbedBuilder {
                 regras.locais_proibidos && regras.locais_proibidos !== 'Nenhum' ? `Locais proibidos: ${regras.locais_proibidos}` : null,
                 regras.restricoes_especificas && regras.restricoes_especificas !== 'Nenhum' ? `Restrições: ${regras.restricoes_especificas}` : null,
                 regras.regras_adicionais && regras.regras_adicionais !== 'Nenhum' ? `Extras: ${regras.regras_adicionais}` : null,
-                a.descricao ? `ℹ️ ${a.descricao}` : null
+                a.descricao ? `${emojiCodes_1.E('info')} ${a.descricao}` : null
             ]
                 .filter(Boolean)
                 .join('\n');
@@ -186,7 +187,7 @@ class AgendamentoEmbedBuilder {
             const btn = new discord_js_1.ButtonBuilder()
                 .setCustomId(`agendar_escolher_acao_${a.id}_${porte}_${ts}`)
                 .setLabel(a.nome.slice(0, 80))
-                .setEmoji('💀')
+                .setEmoji(emojiCodes_1.E('osso'))
                 .setStyle(discord_js_1.ButtonStyle.Secondary)
                 .setDisabled(semVaga);
             container.addSectionComponents(new discord_js_1.SectionBuilder()
@@ -196,24 +197,24 @@ class AgendamentoEmbedBuilder {
         const inicio = (paginaSegura - 1) * POR_PAGINA_ACACOES + 1;
         const fim = Math.min(totalAcoes, paginaSegura * POR_PAGINA_ACACOES);
         const paginaExtra = totalAcoes > 0
-            ? `📄 **Página ${paginaSegura} de ${totalPaginas}** • Mostrando ${inicio}–${fim} de ${totalAcoes} ações`
+            ? `${emojiCodes_1.E('paginas')} **Página ${paginaSegura} de ${totalPaginas}** • Mostrando ${inicio}–${fim} de ${totalAcoes} ações`
             : '';
         container.addSeparatorComponents(new discord_js_1.SeparatorBuilder().setSpacing(2));
         const ctrl = [new discord_js_1.ButtonBuilder()
             .setCustomId(`agendar_voltar_1_${ts}`)
             .setLabel('Voltar')
-            .setEmoji('↩️')
+            .setEmoji(emojiCodes_1.E('voltar'))
             .setStyle(discord_js_1.ButtonStyle.Secondary)];
         if (totalAcoes > 0) {
             ctrl.push(new discord_js_1.ButtonBuilder()
                 .setCustomId(`agendar_acoes_${porte}_${paginaSegura - 1}_${ts}`)
                 .setLabel('Anterior')
-                .setEmoji('◀️')
+                .setEmoji(emojiCodes_1.E('anterior'))
                 .setStyle(discord_js_1.ButtonStyle.Secondary)
                 .setDisabled(paginaSegura === 1), new discord_js_1.ButtonBuilder()
                 .setCustomId(`agendar_acoes_${porte}_${paginaSegura + 1}_${ts}`)
                 .setLabel('Próximo')
-                .setEmoji('▶️')
+                .setEmoji(emojiCodes_1.E('proximo'))
                 .setStyle(discord_js_1.ButtonStyle.Secondary)
                 .setDisabled(paginaSegura === totalPaginas));
         }
@@ -242,11 +243,11 @@ class AgendamentoEmbedBuilder {
             `Tipo: ${emoji} ${painelEmbed_1.PainelEmbedBuilder.getPorteLabel(acao.porte)} | Ação: **${acao.nome}**`, avatarUrl));
         // Header da seção de horários (5.png: "Horários disponíveis — dd/mm/aaaa")
         container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent([
-            total > 0 ? `🕒 **Horários disponíveis ${headerDia}**` : '🕒 **Horários disponíveis**',
+            total > 0 ? `${emojiCodes_1.E('relogio_horarios')} **Horários disponíveis ${headerDia}**` : `${emojiCodes_1.E('relogio_horarios')} **Horários disponíveis**`,
             total > 0
                 ? 'Horários ocupados aparecem desabilitados.'
-                : '⚠️ Nenhum horário disponível no momento — todos estão agendados ou em análise.',
-            `🔒 Esta ação fica reservada para você até ${reservaAte}.`
+                : `${emojiCodes_1.E('alerta')} Nenhum horário disponível no momento — todos estão agendados ou em análise.`,
+            `${emojiCodes_1.E('cadeado')} Esta ação fica reservada para você até ${reservaAte}.`
         ].join('\n')));
         itens.forEach((h, i) => {
             if (i > 0)
@@ -256,7 +257,7 @@ class AgendamentoEmbedBuilder {
             const btn = new discord_js_1.ButtonBuilder()
                 .setCustomId(`agendar_escolher_horario_${h.id}_${ts}`)
                 .setLabel(rotulo.slice(0, 80))
-                .setEmoji('🕐')
+                .setEmoji(emojiCodes_1.E('relogio_botao'))
                 .setStyle(st.ok ? discord_js_1.ButtonStyle.Success : discord_js_1.ButtonStyle.Secondary)
                 .setDisabled(!st.ok);
             container.addSectionComponents(new discord_js_1.SectionBuilder()
@@ -267,24 +268,24 @@ class AgendamentoEmbedBuilder {
         const inicio = total === 0 ? 0 : (paginaSegura - 1) * POR_PAGINA_HORARIOS + 1;
         const fim = Math.min(total, paginaSegura * POR_PAGINA_HORARIOS);
         const paginaExtra = total > 0
-            ? `📄 **Página ${paginaSegura} de ${totalPaginas}** • Mostrando ${inicio}–${fim} de ${total} horários`
+            ? `${emojiCodes_1.E('paginas')} **Página ${paginaSegura} de ${totalPaginas}** • Mostrando ${inicio}–${fim} de ${total} horários`
             : '';
         container.addSeparatorComponents(new discord_js_1.SeparatorBuilder().setSpacing(2));
         const ctrl = [new discord_js_1.ButtonBuilder()
             .setCustomId(`agendar_voltar_2_${acao.id}_${ts}`)
             .setLabel('Voltar')
-            .setEmoji('↩️')
+            .setEmoji(emojiCodes_1.E('voltar'))
             .setStyle(discord_js_1.ButtonStyle.Secondary)];
         if (total > 0) {
             ctrl.push(new discord_js_1.ButtonBuilder()
                 .setCustomId(`agendar_horarios_${acao.id}_${acao.porte}_${paginaSegura - 1}_${ts}`)
                 .setLabel('Anterior')
-                .setEmoji('◀️')
+                .setEmoji(emojiCodes_1.E('anterior'))
                 .setStyle(discord_js_1.ButtonStyle.Secondary)
                 .setDisabled(paginaSegura === 1), new discord_js_1.ButtonBuilder()
                 .setCustomId(`agendar_horarios_${acao.id}_${acao.porte}_${paginaSegura + 1}_${ts}`)
                 .setLabel('Próximo')
-                .setEmoji('▶️')
+                .setEmoji(emojiCodes_1.E('proximo'))
                 .setStyle(discord_js_1.ButtonStyle.Secondary)
                 .setDisabled(paginaSegura === totalPaginas));
         }
@@ -296,11 +297,11 @@ class AgendamentoEmbedBuilder {
     static buildPassoExpirado() {
         const container = this.novoContainer(constants_1.CORES.SUSPENSO);
         container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(
-            `⏳ **Passo expirado**\n\nO tempo deste passo expirou (5 minutos).\nClique abaixo para recomeçar o agendamento.\n\n*${IDENTIDADE}*`));
+            `${emojiCodes_1.E('ampulheta')} **Passo expirado**\n\nO tempo deste passo expirou (5 minutos).\nClique abaixo para recomeçar o agendamento.\n\n*${IDENTIDADE}*`));
         container.addActionRowComponents(new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
             .setCustomId('agendar_reiniciar')
             .setLabel('Agendar novamente')
-            .setEmoji('🔄')
+            .setEmoji(emojiCodes_1.E('refresh'))
             .setStyle(discord_js_1.ButtonStyle.Primary)));
         return { container };
     }
