@@ -18,6 +18,7 @@ const selectHandler_1 = require("./discord/handlers/selectHandler");
 const modalHandler_1 = require("./discord/handlers/modalHandler");
 const server_1 = require("./web/server");
 const logger_1 = require("./utils/logger");
+const uploadEmojis_1 = require("./utils/uploadEmojis");
 async function bootstrap() {
     logger_1.logger.info('================================================================');
     logger_1.logger.info('🚀 INICIANDO BOT DE GERENCIAMENTO DE AÇÕES - VANTUS');
@@ -173,6 +174,32 @@ async function bootstrap() {
         // 10. Login do bot
         logger_1.logger.info('[DISCORD] Conectando ao Gateway do Discord...');
         await client.login(env_1.env.DISCORD_TOKEN);
+        // 10.5. Upload opcional do pack de emojis padrão (SUBIR_EMOJIS=1 no .env)
+        if (String(env_1.env.SUBIR_EMOJIS || '').trim() === '1' || String(env_1.env.SUBIR_EMOJIS || '').trim().toLowerCase() === 'true') {
+            const guildAlvo = env_1.env.SUBIR_EMOJIS_GUILD || env_1.env.DISCORD_GUILD_ID;
+            if (!guildAlvo) {
+                logger_1.logger.warn('[EMOJIS] SUBIR_EMOJIS ativo, mas nenhuma guild definida (SUBIR_EMOJIS_GUILD ou DISCORD_GUILD_ID). Upload pulado.');
+            }
+            else {
+                try {
+                    const resumo = await uploadEmojis_1.subirEmojis({ token: env_1.env.DISCORD_TOKEN, guildId: guildAlvo });
+                    if (resumo.criou > 0) {
+                        logger_1.logger.info('[EMOJIS] ===================== CÓDIGOS DOS EMOJIS (colar para configurar o bot) =====================');
+                        for (const [nome, codigo] of Object.entries(resumo.tabela)) {
+                            logger_1.logger.info(`[EMOJIS] ${nome} = ${codigo}`);
+                        }
+                        logger_1.logger.info('[EMOJIS] ===================== FIM DA TABELA =====================');
+                        logger_1.logger.info('[EMOJIS] Upload concluído. Pode remover SUBIR_EMOJIS do .env (com tudo já subido, o boot só registra 1 linha).');
+                    }
+                    else {
+                        logger_1.logger.info(`[EMOJIS] ${resumo.jaExiste} emojis já existiam — nada a fazer. Pode remover SUBIR_EMOJIS do .env.`);
+                    }
+                }
+                catch (e) {
+                    logger_1.logger.warn(`[EMOJIS] Upload não concluído: ${e.message || e}. O bot continua operacional.`);
+                }
+            }
+        }
         // 11. Tratamento de desligamento gracioso (Graceful Shutdown)
         const gracefulShutdown = async (signal) => {
             logger_1.logger.info(`[SHUTDOWN] Sinal ${signal} recebido. Encerrando serviços com segurança...`);

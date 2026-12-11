@@ -25,6 +25,9 @@ exports.env = {
     DISCORD_CLIENT_ID: getEnv('DISCORD_CLIENT_ID'),
     DISCORD_GUILD_ID: getEnv('DISCORD_GUILD_ID'),
     DISCORD_GUILD_POLICIA_ID: getEnv('DISCORD_GUILD_POLICIA_ID') || getEnv('DISCORD_GUILD_ID'),
+    // Upload automático do pack de emojis (assets/emojis/) no boot
+    SUBIR_EMOJIS: getEnv('SUBIR_EMOJIS'),
+    SUBIR_EMOJIS_GUILD: getEnv('SUBIR_EMOJIS_GUILD'),
     DB_PATH: path_1.default.resolve(process.cwd(), getEnv('DB_PATH', 'data/acoes.sqlite')),
     NODE_ENV: getEnv('NODE_ENV', 'development'),
     TIMEZONE: getEnv('TIMEZONE', 'America/Belem'),
