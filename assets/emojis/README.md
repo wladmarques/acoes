@@ -4,8 +4,19 @@ Pack de **21 ícones** (estilo *app icon*: círculo em gradiente + símbolo bran
 do fluxo de agendamento — cabeçalho, passos 1/2/3, controles e card expirado.
 
 - Formato: PNG 128×128, cantos transparentes, < 256 KB (formato exato de emoji do Discord)
-- Como usar: em qualquer servidor, vá em **Configurações do Servidor → Emojis e Adesivos →
-  Enviar Emoji** e suba os arquivos (precisa da permissão de Gerenciar Emojis).
+
+### Subir automaticamente (recomendado)
+```bash
+node scripts/subir-emojis.js                # usa o DISCORD_GUILD_ID do .env
+node scripts/subir-emojis.js <guildId>      # servidor específico
+node scripts/subir-emojis.js <guildId> --forcar   # substitui emojis com o mesmo nome
+```
+Requisitos: `.env` com `DISCORD_TOKEN` (token do bot), o bot **no servidor** com a permissão
+**Gerenciar Emojis**. A execução é idempotente (pula o que já existe) e salva os códigos em
+`emoji-codes.json` na raiz.
+
+### Subir manualmente
+Configurações do Servidor → **Emojis e Adesivos** → **Enviar Emoji** (permissão de Gerenciar Emojis).
 - Os **códigos** dos emojis (ex.: `<:osso:123>`) mudam a cada servidor — ao trocar de servidor,
   envie os novos códigos para reconfigurar o bot.
 
