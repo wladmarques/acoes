@@ -17,7 +17,8 @@ async function execute(interaction) {
         await interaction.reply({ content: 'Este comando só pode ser utilizado em um servidor.', flags: discord_js_1.MessageFlags.Ephemeral });
         return;
     }
-    await interaction.deferReply({ flags: discord_js_1.MessageFlags.Ephemeral });
+    // Card V2 em Components v2: o flag IsComponentsV2 é obrigatório no payload
+    await interaction.deferReply({ flags: discord_js_1.MessageFlags.Ephemeral | discord_js_1.MessageFlags.IsComponentsV2 });
     const acoes = await acoesRepository_1.AcoesRepository.listarAtivas();
     const config = await configRepository_1.ConfigRepository.obterConfig(interaction.guildId);
     const horarios = await horariosRepository_1.HorariosRepository.listarParaJogadores(config);
@@ -27,7 +28,8 @@ async function execute(interaction) {
         : undefined;
     const { container } = painelEmbed_1.PainelEmbedBuilder.buildPainelPrincipal(acoes, horarios, config, await gradeRepository_1.GradeRepository.listar(), { avatarUrl });
     await interaction.editReply({
-        components: [container]
+        components: [container],
+        flags: discord_js_1.MessageFlags.Ephemeral | discord_js_1.MessageFlags.IsComponentsV2
     });
 }
 //# sourceMappingURL=acoes.js.map

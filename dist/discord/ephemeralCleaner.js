@@ -35,17 +35,35 @@ function ehMensagemEfemera(interaction) {
         return false;
     }
 }
+/** Detecta Components v2 (Container, type 17) no payload. */
+function temComponentsV2(payload) {
+    return (payload.components || []).some((c) => {
+        try {
+            return (c.toJSON ? c.toJSON() : c).type === 17;
+        }
+        catch {
+            return false;
+        }
+    });
+}
 /**
  * Responde ao jogador mantendo o canal limpo: se o clique veio de uma mensagem efêmera,
  * substitui o conteúdo dela (em vez de empilhar uma nova); caso contrário, cria uma resposta efêmera.
+ *
+ * Components v2: quando o payload traz um Container, o flag IsComponentsV2 (32768) é
+ * obrigatório no payload (também em edits) e não convive com content/embeds legados.
  */
 async function responderNoLugar(interaction, payload) {
+    const v2 = temComponentsV2(payload);
     if (ehMensagemEfemera(interaction)) {
         const dados = {
-            content: payload.content ?? null,
-            embeds: payload.embeds ?? [],
+            // Com o flag v2, content/embeds legados são rejeitados pela API
+            content: v2 ? null : payload.content ?? null,
+            embeds: v2 ? [] : payload.embeds ?? [],
             components: payload.components ?? []
         };
+        if (v2)
+            dados.flags = discord_js_1.MessageFlags.IsComponentsV2;
         await interaction.update(dados);
     }
     else {
@@ -53,7 +71,9 @@ async function responderNoLugar(interaction, payload) {
             ...(payload.content ? { content: payload.content } : {}),
             embeds: payload.embeds ?? [],
             components: payload.components ?? [],
-            flags: discord_js_1.MessageFlags.Ephemeral
+            flags: v2
+                ? discord_js_1.MessageFlags.Ephemeral | discord_js_1.MessageFlags.IsComponentsV2
+                : discord_js_1.MessageFlags.Ephemeral
         };
         await interaction.reply(dados);
     }
