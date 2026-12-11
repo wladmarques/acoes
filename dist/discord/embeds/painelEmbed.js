@@ -28,21 +28,23 @@ class PainelEmbedBuilder {
         }
     }
     /**
-     * CARD PÚBLICO V2 — minimalista (referência 1.png):
-     *   título "Sistema de Agendamento de Ações" + passos numerados +
-     *   ÚNICO botão "Agendar Ação" (abre o fluxo passo a passo) +
-     *   "Minhas Solicitações" e "Atualizar" mantidos abaixo.
+     * CARD PÚBLICO V2 — Components v2 (Container): TUDO dentro do card,
+     * inclusive os botões (estilo da referência 1.png).
      *
-     * As informações de vagas/janela saíram do card e foram para dentro do
-     * fluxo de passos (decisão de design). O logo é o avatar do bot (opts.avatarUrl)
-     * — automaticamente atualizado, sem URL para manter no painel web.
+     *   Título "Sistema de Agendamento de Ações" + passos numerados +
+     *   logo (avatar do bot, canto superior direito) +
+     *   ÚNICO botão "Agendar Ação" + "Minhas Solicitações" e "Atualizar".
      *
      * @param opts.avatarUrl URL do avatar do bot (logo da cidade no card).
+     * @returns {{ container: ContainerBuilder, description: string }}
+     *   (description é o texto do card, usado como fingerprint do auto-refresh)
      */
     static buildPainelPrincipal(acoes, horarios, config, grade = [], opts = {}) {
         const marcacaoAtiva = Number(config?.marcar_acoes_no_discord ?? 1) === 1;
-        const SEPARADOR = '──────────────────────────';
-        const descricao = [
+        const avatar = typeof opts?.avatarUrl === 'string' && opts.avatarUrl ? opts.avatarUrl : null;
+        const textoCard = [
+            '**Sistema de Agendamento de Ações**',
+            '',
             '1. Clique em **Agendar Ação**.',
             '2. Escolha o tipo de ação.',
             '3. Escolha a ação.',
@@ -50,30 +52,30 @@ class PainelEmbedBuilder {
             '5. Informe os dados (pessoas e reféns).',
             '6. Aguarde a aprovação da polícia.',
             '',
-            SEPARADOR,
             marcacaoAtiva
                 ? 'Consulte as regras de cada ação e agende em poucos cliques.'
                 : '🚫 **AGENDAMENTOS PAUSADOS** — não é possível marcar ações no momento. O painel segue aberto para consulta.'
         ].join('\n');
-        const embed = new discord_js_1.EmbedBuilder()
-            .setColor(0xEF4444)
-            .setTitle('Sistema de Agendamento de Ações')
-            .setDescription(descricao)
-            .setFooter({ text: IDENTIDADE });
-        // Logo da cidade = avatar do bot (thumbnail, canto superior direito do card)
-        if (typeof opts?.avatarUrl === 'string' && opts.avatarUrl) {
-            embed.setThumbnail(opts.avatarUrl);
+        const container = new discord_js_1.ContainerBuilder().setAccentColor(0xEF4444);
+        // Bloco principal: passos à esquerda + logo (avatar do bot) no canto superior direito
+        if (avatar) {
+            container.addSectionComponents(new discord_js_1.SectionBuilder()
+                .addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(textoCard))
+                .setThumbnailAccessory(new discord_js_1.ThumbnailBuilder().setURL(avatar)));
         }
-        const components = [];
+        else {
+            container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(textoCard));
+        }
+        container.addSeparatorComponents(new discord_js_1.SeparatorBuilder().setDivider(true).setSpacing(2));
         // Linha 1: ÚNICO botão principal — inicia o fluxo V2 passo a passo
-        components.push(new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
+        container.addActionRowComponents(new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
             .setCustomId('agendar_iniciar')
             .setLabel('Agendar Ação')
             .setEmoji('📅')
             .setStyle(discord_js_1.ButtonStyle.Secondary)
             .setDisabled(!marcacaoAtiva)));
         // Linha 2: botões de consulta mantidos do painel antigo
-        components.push(new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
+        container.addActionRowComponents(new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
             .setCustomId('painel_meus_pedidos')
             .setLabel('Minhas Solicitações')
             .setEmoji('📋')
@@ -82,7 +84,9 @@ class PainelEmbedBuilder {
             .setLabel('Atualizar Painel')
             .setEmoji('🔄')
             .setStyle(discord_js_1.ButtonStyle.Secondary)));
-        return { embed, components };
+        // Identidade da cidade no rodapé do card
+        container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(`*${IDENTIDADE}*`));
+        return { container, description: textoCard };
     }
 }
 exports.PainelEmbedBuilder = PainelEmbedBuilder;
