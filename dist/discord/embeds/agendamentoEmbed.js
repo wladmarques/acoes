@@ -73,18 +73,6 @@ class AgendamentoEmbedBuilder {
         }
         return secao;
     }
-    /** Janela de marcação (mesma regra exibida no painel antigo). */
-    static linhaJanela(config) {
-        const somenteHoje = Number(config?.agendamento_somente_hoje ?? 1) === 1;
-        const maxDiasJanela = Math.max(0, Number(config?.max_dias_agendamento ?? 7));
-        const diasAbertos = Math.min(Math.max(0, Number(config?.grade_dias_antecedencia ?? 1)), maxDiasJanela, 14);
-        const diasJanela = diasAbertos + 1;
-        if (somenteHoje || diasAbertos <= 0)
-            return '📌 As ações só podem ser marcadas para o **dia de hoje**.';
-        if (diasJanela === 2)
-            return '📌 Você pode marcar para **hoje e amanhã** (janela de 2 dias).';
-        return `📌 Você pode marcar para os **próximos ${diasJanela} dias** (incluindo hoje).`;
-    }
     /** Visual do status de um horário (Encerrado / Ocupado / Disponível). */
     static statusHorario(h, timezone) {
         try {
@@ -109,8 +97,7 @@ class AgendamentoEmbedBuilder {
         const container = this.novoContainer();
         container.addSectionComponents(this.cabecalho('Passo 1/3: Escolha o tipo de ação', null, avatarUrl));
         container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent([
-            this.linhaJanela(config),
-            `${emojiCodes_1.E('cronometro')} **Antecedência mínima:** ${emojiCodes_1.E('porte_pequeno')} **${config?.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • ${emojiCodes_1.E('porte_medio')} **${config?.antecedencia_medio_minutos ?? 60} min** (Médio) • ${emojiCodes_1.E('porte_grande')} **${config?.antecedencia_grande_minutos ?? 60} min** (Grande)**`,
+            `${emojiCodes_1.E('cronometro')} **Antecedência mínima:** ${emojiCodes_1.E('porte_pequeno')} **${config?.antecedencia_pequeno_minutos ?? 30} min** (Pequeno) • ${emojiCodes_1.E('porte_medio')} **${config?.antecedencia_medio_minutos ?? 60} min** (Médio) • ${emojiCodes_1.E('porte_grande')} **${config?.antecedencia_grande_minutos ?? 60} min** (Grande)`,
             `${emojiCodes_1.E('grafico')} **Vagas abertas no momento:** ${emojiCodes_1.E('porte_pequeno')} ${livresPorPorte?.PEQUENO ?? 0} • ${emojiCodes_1.E('porte_medio')} ${livresPorPorte?.MEDIO ?? 0} • ${emojiCodes_1.E('porte_grande')} ${livresPorPorte?.GRANDE ?? 0}`
         ].join('\n')));
         const portoes = [
@@ -118,9 +105,8 @@ class AgendamentoEmbedBuilder {
             ['MEDIO', emojiCodes_1.E('porte_medio'), 'Médio Porte'],
             ['GRANDE', emojiCodes_1.E('porte_grande'), 'Grande Porte']
         ];
-        portoes.forEach(([porte, emoji, label], i) => {
-            if (i > 0)
-                container.addSeparatorComponents(AgendamentoEmbedBuilder.separador());
+        portoes.forEach(([porte, emoji, label]) => {
+            container.addSeparatorComponents(AgendamentoEmbedBuilder.separador());
             const n = livresPorPorte?.[porte] ?? 0;
             const btn = new discord_js_1.ButtonBuilder()
                 .setCustomId(`agendar_porte_${porte}_${ts}`)
