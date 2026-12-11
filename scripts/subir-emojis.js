@@ -126,7 +126,7 @@ async function api(method, url, body) {
             const b64 = fs.readFileSync(path.join(DIR_EMOJIS, arquivo)).toString('base64');
             const tipo = arquivo.toLowerCase().endsWith('.gif') ? 'image/gif'
                 : arquivo.toLowerCase().endsWith('.webp') ? 'image/webp' : 'image/png';
-            const criado = await api('PUT', `/guilds/${guildId}/emojis`, {
+            const criado = await api('POST', `/guilds/${guildId}/emojis`, {
                 name: nome,
                 image: `data:${tipo};base64,${b64}`,
             });
@@ -138,8 +138,8 @@ async function api(method, url, body) {
         catch (e) {
             falhou++;
             if (e.status === 403) {
-                console.error('\nERRO 403: o bot não tem a permissão "Gerenciar Emojis" neste servidor.');
-                console.error('Conceda a permissão (ou cargo de admin) ao bot e rode de novo.');
+                console.error('\nERRO 403: permissão insuficiente neste servidor.');
+                console.error('O bot precisa de "Gerenciar Emojis" + "Criar Expressões" (ou cargo de admin). Conceda e rode de novo.');
                 process.exit(1);
             }
             console.error(`  ❌ ${nome}: ${e.message}`);

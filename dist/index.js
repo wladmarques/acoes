@@ -191,6 +191,9 @@ async function bootstrap() {
                         logger_1.logger.info('[EMOJIS] ===================== FIM DA TABELA =====================');
                         logger_1.logger.info('[EMOJIS] Upload concluído. Pode remover SUBIR_EMOJIS do .env (com tudo já subido, o boot só registra 1 linha).');
                     }
+                    else if (resumo.falhou > 0) {
+                        logger_1.logger.warn(`[EMOJIS] ${resumo.falhou} falhas no upload — veja os avisos acima. O bot continua operacional; rode de novo após corrigir (idempotente).`);
+                    }
                     else {
                         logger_1.logger.info(`[EMOJIS] ${resumo.jaExiste} emojis já existiam — nada a fazer. Pode remover SUBIR_EMOJIS do .env.`);
                     }
