@@ -5,6 +5,7 @@ const acoesRepository_1 = require("../database/repositories/acoesRepository");
 const horariosRepository_1 = require("../database/repositories/horariosRepository");
 const gradeRepository_1 = require("../database/repositories/gradeRepository");
 const configRepository_1 = require("../database/repositories/configRepository");
+const discord_js_1 = require("discord.js");
 const painelEmbed_1 = require("../discord/embeds/painelEmbed");
 const logger_1 = require("../utils/logger");
 class PainelService {
@@ -60,7 +61,7 @@ class PainelService {
             try {
                 const msg = await painel.canal.messages.fetch(painel.config.painel_publico_msg_id);
                 if (msg) {
-                    await msg.edit({ components: [painel.container] });
+                    await msg.edit({ components: [painel.container], flags: discord_js_1.MessageFlags.IsComponentsV2 });
                     mensagemAtualizada = true;
                     logger_1.logger.info(`[PAINEL] Mensagem existente #${painel.config.painel_publico_msg_id} atualizada com sucesso.`);
                 }
@@ -71,7 +72,7 @@ class PainelService {
             }
         }
         if (!mensagemAtualizada) {
-            const novaMsg = await painel.canal.send({ components: [painel.container] });
+            const novaMsg = await painel.canal.send({ components: [painel.container], flags: discord_js_1.MessageFlags.IsComponentsV2 });
             await configRepository_1.ConfigRepository.atualizarConfig(guildId, { painel_publico_msg_id: novaMsg.id });
             logger_1.logger.info(`[PAINEL] Novo painel publicado com sucesso! ID da mensagem: ${novaMsg.id}`);
         }
