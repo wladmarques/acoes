@@ -29,7 +29,11 @@ class PainelService {
         }
         const acoes = await acoesRepository_1.AcoesRepository.listarAtivas();
         const horarios = await horariosRepository_1.HorariosRepository.listarParaJogadores(config);
-        const { embed, components } = painelEmbed_1.PainelEmbedBuilder.buildPainelPrincipal(acoes, horarios, config, await gradeRepository_1.GradeRepository.listar());
+        // Logo da cidade no card V2 = avatar do bot (sem URL para manter no painel)
+        const avatarUrl = (client?.user && typeof client.user.displayAvatarURL === 'function')
+            ? client.user.displayAvatarURL()
+            : undefined;
+        const { embed, components } = painelEmbed_1.PainelEmbedBuilder.buildPainelPrincipal(acoes, horarios, config, await gradeRepository_1.GradeRepository.listar(), { avatarUrl });
         return { config, canal, embed, components };
     }
     /**
