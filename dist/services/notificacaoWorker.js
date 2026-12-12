@@ -88,11 +88,17 @@ class NotificacaoWorker {
                         : {};
                     if (item.tipo === 'SOLICITACAO_POLICIA') {
                         const sol = payload.solicitacao;
-                        const embedV2 = (0, solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildSolicitacaoPoliciaV2)(sol, client.user?.displayAvatarURL?.()).container;
+                        const embedV2 = (0, solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildSolicitacaoPoliciaV2)(sol, client.user?.displayAvatarURL?.(), cargoMenciona || null).container;
                         // Card V2 (Components v2 / Container) — mesmo estilo do painel de
                         // "marcar ação": cabeçalho com logo, seções e botões dentro do card.
+                        // Mensagens V2 não aceitam o campo `content`: a menção ao cargo vai
+                        // dentro do card + allowedMentions autoriza o ping.
+                        const sendV2 = { components: [embedV2], flags: discord_js_1.MessageFlags.IsComponentsV2 };
+                        if (cargoMenciona) {
+                            sendV2.allowedMentions = { roles: [cargoMenciona] };
+                        }
                         // Marca o cargo da Polícia para alertar a guarnição da nova solicitação
-                        const msg = await channel.send({ ...mencaoCargo, components: [embedV2], flags: discord_js_1.MessageFlags.IsComponentsV2 });
+                        const msg = await channel.send(sendV2);
                         await solicitacoesRepository_1.SolicitacoesRepository.atualizarMensagemPoliciaId(sol.id, msg.id);
                         await notificacoesRepository_1.NotificacoesRepository.marcarEnviada(item.id);
                     }
