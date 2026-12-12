@@ -136,6 +136,11 @@ class EphemeralCleaner {
             if (interaction.flags?.has(discord_js_1.MessageFlags.Ephemeral)) {
                 this.agendar(`int:${interaction.id}`, interaction, atrasoMs);
             }
+            // 3. Modal que atualizou a mensagem original no lugar (resultado do fluxo V2):
+            //    agenda a limpeza do card de resultado (mesmo prazo das efêmeras)
+            if (interaction.isModalSubmit && interaction.isModalSubmit() && interaction.deferred && ehMensagemEfemera(interaction)) {
+                this.agendar(`int:${interaction.id}`, interaction, atrasoMs);
+            }
         }
         catch (err) {
             logger_1.logger.debug('[EFÊMERAS] Não foi possível agendar limpeza:', err);

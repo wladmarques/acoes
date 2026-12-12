@@ -14,6 +14,7 @@ const ocorrenciaService_1 = require("../../services/ocorrenciaService");
 const avisosService_1 = require("../../services/avisosService");
 const ocorrenciaDiscord_1 = require("../ocorrenciaDiscord");
 const agendamentoService_1 = require("../../services/agendamentoService");
+const agendamentoEmbed_1 = require("../embeds/agendamentoEmbed");
 const organizacoesRepository_1 = require("../../database/repositories/organizacoesRepository");
 const ephemeralCleaner_1 = require("../ephemeralCleaner");
 /** Primeiro arquivo enviado em um campo de upload do modal (ou null). */
@@ -57,6 +58,9 @@ class ModalHandler {
                 const quantidade = Number.isInteger(quantidadeBruta) ? quantidadeBruta : null;
                 // Se veio da tela de confirmação efêmera, o resultado substitui essa mesma mensagem
                 const noLugar = (0, ephemeralCleaner_1.ehMensagemEfemera)(interaction);
+                // Card de origem em Components v2 (wizard V2): a edição no lugar exige
+                // payload v2 (container) + flag 32768 — content/embeds legados são rejeitados
+                const origemV2 = noLugar && Boolean(interaction.message?.flags?.has(discord_js_1.MessageFlags.IsComponentsV2));
                 if (noLugar) {
                     await interaction.deferUpdate();
                 }
@@ -67,20 +71,45 @@ class ModalHandler {
                 const orgJogador = await organizacoesRepository_1.OrganizacoesRepository.buscarPorRoleIds(member?.roles?.cache ? Array.from(member.roles.cache.keys()) : []);
                 const resultado = await agendamentoService_1.AgendamentoService.solicitarHorario(horarioId, user.id, await nomesService_1.NomesService.nomeDe(interaction), guild.id, orgJogador?.id ?? null, quantidade);
                 if (!resultado.sucesso) {
-                    await interaction.editReply({
-                        content: `${constants_1.EMOJIS.AVISO} ${resultado.motivo}\n\nSe precisar, clique novamente em **Confirmar Solicitação** na tela anterior para tentar de novo.`,
-                        embeds: [],
-                        components: []
-                    });
+                    if (origemV2) {
+                        await interaction.editReply({
+                            content: null,
+                            embeds: [],
+                            components: [agendamentoEmbed_1.AgendamentoEmbedBuilder.buildResultadoFalha(resultado.motivo).container],
+                            flags: discord_js_1.MessageFlags.IsComponentsV2
+                        });
+                    }
+                    else {
+                        await interaction.editReply({
+                            content: `${constants_1.EMOJIS.AVISO} ${resultado.motivo}\n\nSe precisar, clique novamente em **Confirmar Solicitação** na tela anterior para tentar de novo.`,
+                            embeds: [],
+                            components: []
+                        });
+                    }
                     return;
                 }
                 const sol = resultado.solicitacao;
                 const qtd = sol?.quantidade ?? quantidade;
-                await interaction.editReply({
-                    content: `${constants_1.EMOJIS.SUCESSO} Sua solicitação para a ação **${sol.acao_nome}** em **${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às ${sol.horario_hora_inicio}** (${qtd} ${qtd === 1 ? 'pessoa' : 'pessoas'}) foi enviada para análise da Polícia! Você receberá o resultado por DM e no canal de avisos.`,
-                    embeds: [],
-                    components: []
-                });
+                if (origemV2) {
+                    await interaction.editReply({
+                        content: null,
+                        embeds: [],
+                        components: [agendamentoEmbed_1.AgendamentoEmbedBuilder.buildResultadoEnviado({
+                            acaoNome: sol.acao_nome,
+                            data: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data),
+                            hora: sol.horario_hora_inicio,
+                            quantidade: qtd
+                        }).container],
+                        flags: discord_js_1.MessageFlags.IsComponentsV2
+                    });
+                }
+                else {
+                    await interaction.editReply({
+                        content: `${constants_1.EMOJIS.SUCESSO} Sua solicitação para a ação **${sol.acao_nome}** em **${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às ${sol.horario_hora_inicio}** (${qtd} ${qtd === 1 ? 'pessoa' : 'pessoas'}) foi enviada para análise da Polícia! Você receberá o resultado por DM e no canal de avisos.`,
+                        embeds: [],
+                        components: []
+                    });
+                }
                 // Mensagem pública (não efêmera) do diálogo: desativa os botões
                 if (!noLugar)
                     try {
