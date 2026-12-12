@@ -8,6 +8,7 @@ const constants_1 = require("../config/constants");
 const timeUtils_1 = require("../utils/timeUtils");
 const logger_1 = require("../utils/logger");
 const ocorrenciaDiscord_1 = require("../discord/ocorrenciaDiscord");
+const solicitacaoEmbed_1 = require("../discord/embeds/solicitacaoEmbed");
 const configRepository_1 = require("../database/repositories/configRepository");
 const env_1 = require("../config/env");
 class NotificacaoWorker {
@@ -87,31 +88,11 @@ class NotificacaoWorker {
                         : {};
                     if (item.tipo === 'SOLICITACAO_POLICIA') {
                         const sol = payload.solicitacao;
-                        const embed = new discord_js_1.EmbedBuilder()
-                            .setColor(constants_1.CORES.PENDENTE)
-                            .setTitle(`${constants_1.EMOJIS.POLICIA} NOVA SOLICITAÇÃO DE AÇÃO #${sol.id}`)
-                            .setDescription(`Uma nova ação foi solicitada e aguarda autorização da Polícia.`)
-                            .addFields({ name: '📍 Ação', value: `**${sol.acao_nome}** (${sol.acao_categoria})`, inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}> (\`${sol.jogador_tag}\`)`, inline: true }, { name: '👥 Quantidade', value: sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informada', inline: true }, { name: '⏰ Data & Horário', value: `📅 ${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às 🕒 ${sol.horario_hora_inicio} (${sol.horario_duracao} min)`, inline: false }, { name: '📊 Status', value: '🟡 **PENDENTE DE ANÁLISE**', inline: true }, { name: '📅 Solicitada em', value: timeUtils_1.TimeUtils.formatDateTimePtBr(sol.solicitada_em), inline: true })
-                            .setFooter({ text: 'Clique nos botões abaixo para avaliar a solicitação.' })
-                            .setTimestamp();
-                        if (sol.acao_imagem_url) {
-                            embed.setImage(sol.acao_imagem_url);
-                        }
-                        const row = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
-                            .setCustomId(`policia_aceitar_${sol.id}`)
-                            .setLabel('Aceitar Solicitação')
-                            .setEmoji('✅')
-                            .setStyle(discord_js_1.ButtonStyle.Success), new discord_js_1.ButtonBuilder()
-                            .setCustomId(`policia_rejeitar_${sol.id}`)
-                            .setLabel('Rejeitar Solicitação')
-                            .setEmoji('❌')
-                            .setStyle(discord_js_1.ButtonStyle.Danger), new discord_js_1.ButtonBuilder()
-                            .setCustomId(`policia_detalhes_${sol.id}`)
-                            .setLabel('Ver Detalhes')
-                            .setEmoji('📜')
-                            .setStyle(discord_js_1.ButtonStyle.Secondary));
+                        const embedV2 = (0, solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildSolicitacaoPoliciaV2)(sol, client.user?.displayAvatarURL?.()).container;
+                        // Card V2 (Components v2 / Container) — mesmo estilo do painel de
+                        // "marcar ação": cabeçalho com logo, seções e botões dentro do card.
                         // Marca o cargo da Polícia para alertar a guarnição da nova solicitação
-                        const msg = await channel.send({ ...mencaoCargo, embeds: [embed], components: [row] });
+                        const msg = await channel.send({ ...mencaoCargo, components: [embedV2], flags: discord_js_1.MessageFlags.IsComponentsV2 });
                         await solicitacoesRepository_1.SolicitacoesRepository.atualizarMensagemPoliciaId(sol.id, msg.id);
                         await notificacoesRepository_1.NotificacoesRepository.marcarEnviada(item.id);
                     }
@@ -132,7 +113,7 @@ class NotificacaoWorker {
                         // cancelamento (somente o jogador solicitante pode usá-lo).
                         // O ID de cada mensagem é gravado p/ o cartão ser atualizado no cancelamento.
                         if (noServidorPolicia) {
-                            const rowOcorrencia = new discord_js_1.ActionRowBuilder().addComponents((0, ocorrenciaDiscord_1.botaoRegistrarOcorrencia)(sol.id));
+                            const rowOcorrencia = (0, ocorrenciaDiscord_1.linhaAprovacaoPolicia)(sol.id);
                             const msgPolicia = await channel.send({ embeds: [embed], components: [rowOcorrencia], allowedMentions: { parse: [] } });
                             await solicitacoesRepository_1.SolicitacoesRepository.atualizarMensagemAprovacaoIdPolicia(sol.id, msgPolicia.id);
                         } else {

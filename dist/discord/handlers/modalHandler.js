@@ -15,6 +15,7 @@ const avisosService_1 = require("../../services/avisosService");
 const ocorrenciaDiscord_1 = require("../ocorrenciaDiscord");
 const agendamentoService_1 = require("../../services/agendamentoService");
 const agendamentoEmbed_1 = require("../embeds/agendamentoEmbed");
+const solicitacaoEmbed_1 = require("../embeds/solicitacaoEmbed");
 const organizacoesRepository_1 = require("../../database/repositories/organizacoesRepository");
 const ephemeralCleaner_1 = require("../ephemeralCleaner");
 /** Primeiro arquivo enviado em um campo de upload do modal (ou null). */
@@ -144,28 +145,29 @@ class ModalHandler {
                     });
                     return;
                 }
-                // Tenta atualizar a mensagem da polícia
+                // Tenta atualizar o cartão da polícia (V2) marcando REJEITADA
                 const sol = await solicitacoesRepository_1.SolicitacoesRepository.buscarPorId(solId);
                 if (sol && sol.mensagem_policia_id && interaction.channel) {
                     try {
                         const msg = await interaction.channel.messages.fetch(sol.mensagem_policia_id);
-                        if (msg && msg.embeds.length > 0) {
-                            const embedOriginal = discord_js_1.EmbedBuilder.from(msg.embeds[0])
-                                .setColor(constants_1.CORES.REJEITADO)
-                                .setDescription(`❌ **SOLICITAÇÃO REJEITADA** por <@${user.id}>\n` +
-                                `**Motivo:** ${motivo}\n` +
-                                `Data/Hora: ${timeUtils_1.TimeUtils.formatDateTimePtBr(new Date())}`);
-                            const rowDesativada = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
-                                .setCustomId('btn_desativado_rejeitado')
-                                .setLabel(`Rejeitada por ${nomePolicial}`.slice(0, 80))
-                                .setEmoji('🚫')
-                                .setStyle(discord_js_1.ButtonStyle.Danger)
-                                .setDisabled(true));
-                            await msg.edit({ embeds: [embedOriginal], components: [rowDesativada] });
+                        if (msg) {
+                            const solCompleta = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solId);
+                            const { container } = solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildSolicitacaoDecididaV2(solCompleta || {}, {
+                                aprovado: false,
+                                decisorTag: nomePolicial,
+                                motivo,
+                                avatarUrl: interaction.client.user?.displayAvatarURL?.()
+                            });
+                            await msg.edit({
+                                content: null,
+                                embeds: [],
+                                components: [container],
+                                flags: discord_js_1.MessageFlags.IsComponentsV2
+                            });
                         }
                     }
                     catch (e) {
-                        logger_1.logger.warn('[MODAL_HANDLER] Não foi possível atualizar embed original da polícia:', e);
+                        logger_1.logger.warn('[MODAL_HANDLER] Não foi possível atualizar o cartão da polícia (rejeição):', e);
                     }
                 }
                 // Atualiza o painel público liberando o horário para a cidade

@@ -52,17 +52,24 @@ class ButtonHandler {
                     });
                     return;
                 }
-                // Atualiza a mensagem da polícia desativando botões e marcando aprovada
-                const embedOriginal = discord_js_1.EmbedBuilder.from(interaction.message.embeds[0])
-                    .setColor(constants_1.CORES.APROVADO)
-                    .setDescription(`✅ **SOLICITAÇÃO APROVADA** por <@${user.id}>\nData/Hora: ${timeUtils_1.TimeUtils.formatDateTimePtBr(new Date())}`);
-                const rowDesativada = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
-                    .setCustomId('btn_desativado_aprovado')
-                    .setLabel(`Aprovada por ${nomePolicial}`.slice(0, 80))
-                    .setEmoji('🛡️')
-                    .setStyle(discord_js_1.ButtonStyle.Success)
-                    .setDisabled(true));
-                await interaction.message.edit({ embeds: [embedOriginal], components: [rowDesativada] });
+                // Atualiza o cartão da polícia (V2) marcando APROVADA e desativando os botões
+                try {
+                    const solAtual = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solId);
+                    const { container } = solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildSolicitacaoDecididaV2(solAtual || {}, {
+                        aprovado: true,
+                        decisorTag: nomePolicial,
+                        avatarUrl: interaction.client.user?.displayAvatarURL?.()
+                    });
+                    await interaction.message.edit({
+                        content: null,
+                        embeds: [],
+                        components: [container],
+                        flags: discord_js_1.MessageFlags.IsComponentsV2
+                    });
+                }
+                catch (e) {
+                    logger_1.logger.warn('[BUTTON_HANDLER] Não foi possível atualizar o cartão da polícia (aprovação):', e);
+                }
                 // Atualiza o painel público em tempo real
                 await painelService_1.PainelService.publicarOuAtualizarPainel(interaction.client, guild.id);
                 await interaction.editReply({
@@ -117,6 +124,85 @@ class ButtonHandler {
                     return;
                 }
                 await interaction.showModal((0, ocorrenciaDiscord_1.modalOcorrencia)(solId, sol.acao_nome));
+                return;
+            }
+            // 2.1b. POLÍCIA: Cancelar Ação APROVADA (botão ao lado de "Registrar Ocorrência").
+            // Fluxo em 2 passos: cartão vira confirmação → "Confirmar cancelamento" efetiva.
+            if (customId.startsWith(ocorrenciaDiscord_1.PREFIXO_BOTAO_CANCELAR_POLICIA)) {
+                const solId = parseInt(customId.replace(ocorrenciaDiscord_1.PREFIXO_BOTAO_CANCELAR_POLICIA, ''), 10);
+                if (!(await permissions_1.PermissionUtils.isPolicia(member, guild.id))) {
+                    await interaction.reply({ content: `${constants_1.EMOJIS.ERRO} Apenas a Polícia pode cancelar a ação.`, flags: discord_js_1.MessageFlags.Ephemeral });
+                    return;
+                }
+                const sol = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solId);
+                if (!sol) {
+                    await interaction.reply({ content: `${constants_1.EMOJIS.ERRO} Solicitação #${solId} não encontrada.`, flags: discord_js_1.MessageFlags.Ephemeral });
+                    return;
+                }
+                if (sol.status !== 'APROVADA') {
+                    await interaction.reply({
+                        content: `${constants_1.EMOJIS.AVISO} Só é possível cancelar ações aprovadas. Status atual: **${sol.status}**.`,
+                        flags: discord_js_1.MessageFlags.Ephemeral
+                    });
+                    return;
+                }
+                const embedConfirm = solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildAprovacaoConfirmarCancelamentoPelaPolicial(sol);
+                await interaction.update({ embeds: [embedConfirm], components: [(0, ocorrenciaDiscord_1.linhaConfirmarCancelamentoPolicia)(solId)] });
+                return;
+            }
+            if (customId.startsWith(ocorrenciaDiscord_1.PREFIXO_BOTAO_VOLTAR_POLICIA)) {
+                const solId = parseInt(customId.replace(ocorrenciaDiscord_1.PREFIXO_BOTAO_VOLTAR_POLICIA, ''), 10);
+                const sol = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solId);
+                if (!sol || sol.status !== 'APROVADA') {
+                    await interaction.update({ content: `ℹ️ Cartão desatualizado: a ação está com status ${sol ? sol.status : 'inexistente'}.`, embeds: [], components: [] });
+                    return;
+                }
+                const embedAprov = solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildAprovacao(sol);
+                await interaction.update({ embeds: [embedAprov], components: [(0, ocorrenciaDiscord_1.linhaAprovacaoPolicia)(solId)] });
+                return;
+            }
+            if (customId.startsWith(ocorrenciaDiscord_1.PREFIXO_BOTAO_CONFIRMAR_POLICIA)) {
+                const solId = parseInt(customId.replace(ocorrenciaDiscord_1.PREFIXO_BOTAO_CONFIRMAR_POLICIA, ''), 10);
+                if (!(await permissions_1.PermissionUtils.isPolicia(member, guild.id))) {
+                    await interaction.update({ content: `${constants_1.EMOJIS.ERRO} Cancelamento não permitido: apenas a Polícia pode usar este cartão.`, embeds: [], components: [] });
+                    return;
+                }
+                await interaction.deferReply({ flags: discord_js_1.MessageFlags.Ephemeral });
+                const nomePolicial = await nomesService_1.NomesService.nomeDaInteracao(interaction);
+                const resultado = await agendamentoService_1.AgendamentoService.cancelarAprovadaPelaPolicial(solId, user.id, nomePolicial, guild.id);
+                if (!resultado.sucesso) {
+                    await interaction.editReply({ content: `${constants_1.EMOJIS.AVISO} ${resultado.motivo}` });
+                    return;
+                }
+                const solFinal = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solId);
+                if (solFinal) {
+                    const embedFinal = solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildAprovacaoCanceladaPelaPolicial(solFinal, nomePolicial);
+                    // Cartão da Polícia (o clicado): vira "CANCELADA" e perde os botões
+                    try {
+                        await interaction.message.edit({ embeds: [embedFinal], components: [] });
+                    }
+                    catch (e) {
+                        logger_1.logger.warn('[BUTTON_HANDLER] Não foi possível atualizar o cartão da polícia (cancelamento):', e);
+                    }
+                    // Cartão do jogador (servidor principal): mesmo estado final
+                    const cfg = await configRepository_1.ConfigRepository.obterConfig(guild.id);
+                    const canalMainId = String(cfg.canal_notificacoes_decisoes_id || '').trim();
+                    if (solFinal.mensagem_aprovacao_id && canalMainId) {
+                        try {
+                            const canalMain = await interaction.client.channels.fetch(canalMainId);
+                            const msgMain = canalMain ? await canalMain.messages.fetch(solFinal.mensagem_aprovacao_id) : null;
+                            if (msgMain) {
+                                await msgMain.edit({ embeds: [embedFinal], components: [] });
+                            }
+                        }
+                        catch (e) {
+                            logger_1.logger.warn('[BUTTON_HANDLER] Não foi possível atualizar o cartão do jogador (cancelamento pela polícia):', e);
+                        }
+                    }
+                    // Painel público: o horário voltou a ficar disponível
+                    await painelService_1.PainelService.publicarOuAtualizarPainel(interaction.client, guild.id).catch(() => null);
+                }
+                await interaction.editReply({ content: `${constants_1.EMOJIS.SUCESSO} Ação **${solFinal?.acao_nome || '#' + solId}** cancelada pela Polícia. O horário foi liberado e o **jogador foi notificado por DM**.` });
                 return;
             }
             // 2.2. POLÍCIA: Enviar aviso (abre formulário com imagem opcional)
