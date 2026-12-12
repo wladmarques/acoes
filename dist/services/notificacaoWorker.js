@@ -177,8 +177,15 @@ class NotificacaoWorker {
                             `**Motivo:** ${payload.motivo}\n\n` +
                             `*O horário já pode ser solicitado por outro jogador no painel de ações públicas.*`)
                             .setTimestamp();
-                      
-                        await channel.send({ ...mencaoCargo, embeds: [embed] });
+                        // O aviso de horário livre sai no Discord da cidade: marca o cargo
+                        // dos ILEGALs (quem pode remarcar); fallback: cargo da polícia.
+                        const cargoHL = noServidorPolicia
+                            ? (cargoMenciona || '')
+                            : (cfgAvisos.cargo_ilegal_id || cfgAvisos.cargo_policia_id || '');
+                        const mencaoHL = cargoHL
+                            ? { content: `<@&${cargoHL}>`, allowedMentions: { roles: [cargoHL] } }
+                            : {};
+                        await channel.send({ ...mencaoHL, embeds: [embed] });
                         await notificacoesRepository_1.NotificacoesRepository.marcarEnviada(item.id);
                     }
                     else if (item.tipo === 'LOG_ADMIN') {

@@ -134,6 +134,7 @@ async function initDatabaseSchema(db) {
       guild_id TEXT PRIMARY KEY,
       cargo_policia_id TEXT,
       cargo_admin_id TEXT,
+      cargo_ilegal_id TEXT,
       canal_painel_publico_id TEXT,
       canal_solicitacoes_policia_id TEXT,
       canal_notificacoes_decisoes_id TEXT,
@@ -238,6 +239,10 @@ async function initDatabaseSchema(db) {
         if (!colsConfig.includes('cargo_policia_guild_policia_id')) {
             await db.exec("ALTER TABLE configuracoes ADD COLUMN cargo_policia_guild_policia_id TEXT;");
             logger_1.logger.info("[MIGRAÇÃO] Coluna 'cargo_policia_guild_policia_id' adicionada à tabela configuracoes.");
+        }
+        if (!colsConfig.includes('cargo_ilegal_id')) {
+            await db.exec("ALTER TABLE configuracoes ADD COLUMN cargo_ilegal_id TEXT;");
+            logger_1.logger.info("[MIGRAÇÃO] Coluna 'cargo_ilegal_id' adicionada à tabela configuracoes.");
         }
         if (!colsConfig.includes('canal_notificacoes_decisoes_guild_policia_id')) {
             await db.exec("ALTER TABLE configuracoes ADD COLUMN canal_notificacoes_decisoes_guild_policia_id TEXT;");
