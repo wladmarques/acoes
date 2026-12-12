@@ -52,17 +52,24 @@ class ButtonHandler {
                     });
                     return;
                 }
-                // Atualiza a mensagem da polícia desativando botões e marcando aprovada
-                const embedOriginal = discord_js_1.EmbedBuilder.from(interaction.message.embeds[0])
-                    .setColor(constants_1.CORES.APROVADO)
-                    .setDescription(`✅ **SOLICITAÇÃO APROVADA** por <@${user.id}>\nData/Hora: ${timeUtils_1.TimeUtils.formatDateTimePtBr(new Date())}`);
-                const rowDesativada = new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
-                    .setCustomId('btn_desativado_aprovado')
-                    .setLabel(`Aprovada por ${nomePolicial}`.slice(0, 80))
-                    .setEmoji('🛡️')
-                    .setStyle(discord_js_1.ButtonStyle.Success)
-                    .setDisabled(true));
-                await interaction.message.edit({ embeds: [embedOriginal], components: [rowDesativada] });
+                // Atualiza o cartão da polícia (V2) marcando APROVADA e desativando os botões
+                try {
+                    const solAtual = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solId);
+                    const { container } = solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildSolicitacaoDecididaV2(solAtual || {}, {
+                        aprovado: true,
+                        decisorTag: nomePolicial,
+                        avatarUrl: interaction.client.user?.displayAvatarURL?.()
+                    });
+                    await interaction.message.edit({
+                        content: null,
+                        embeds: [],
+                        components: [container],
+                        flags: discord_js_1.MessageFlags.IsComponentsV2
+                    });
+                }
+                catch (e) {
+                    logger_1.logger.warn('[BUTTON_HANDLER] Não foi possível atualizar o cartão da polícia (aprovação):', e);
+                }
                 // Atualiza o painel público em tempo real
                 await painelService_1.PainelService.publicarOuAtualizarPainel(interaction.client, guild.id);
                 await interaction.editReply({

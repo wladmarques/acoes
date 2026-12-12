@@ -4,6 +4,8 @@ exports.SolicitacaoEmbedBuilder = void 0;
 const discord_js_1 = require("discord.js");
 const constants_1 = require("../../config/constants");
 const timeUtils_1 = require("../../utils/timeUtils");
+/** Identidade da cidade (rodapé dos cartões V2 — mesma do painel de agendamento). */
+const IDENTIDADE = 'Agendamento de Ações | VANTUS © 2026 Todos os direitos reservados';
 class SolicitacaoEmbedBuilder {
     static buildDetalhes(sol) {
         let cor = constants_1.CORES.PADRAO;
@@ -137,6 +139,98 @@ class SolicitacaoEmbedBuilder {
             .addFields({ name: '📅 Data', value: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data), inline: true }, { name: '⏰ Horário', value: String(sol.horario_hora_inicio || '-'), inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}>`, inline: true }, { name: '👮 Aprovada por', value: sol.policial_id ? `<@${sol.policial_id}>` : '-', inline: true })
             .setFooter({ text: 'Confirme para efetivar o cancelamento ou volte sem cancelar.' })
             .setTimestamp();
+    }
+    /**
+     * NOVA SOLICITAÇÃO DE AÇÃO — cartão V2 (Components v2 / Container) enviado
+     * no canal da Polícia. Mesmo estilo do painel de "marcar ação": cabeçalho
+     * com logo (avatar do bot), seções e botões de avaliação DENTRO do card.
+     */
+    static buildSolicitacaoPoliciaV2(sol, avatarUrl = null) {
+        const headerTexto = [
+            `${constants_1.EMOJIS.POLICIA} **NOVA SOLICITAÇÃO DE AÇÃO #${sol.id}**`,
+            '',
+            'Uma nova ação foi solicitada e aguarda **autorização da Polícia**.'
+        ].join('\n');
+        const container = new discord_js_1.ContainerBuilder().setAccentColor(constants_1.CORES.PENDENTE);
+        // Seção só com thumbnail (regra do builder: seção SEM accessory quebra o toJSON)
+        if (typeof avatarUrl === 'string' && avatarUrl) {
+            container.addSectionComponents(new discord_js_1.SectionBuilder()
+                .addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(headerTexto))
+                .setThumbnailAccessory(new discord_js_1.ThumbnailBuilder().setURL(avatarUrl)));
+        }
+        else {
+            container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(headerTexto));
+        }
+        container.addSeparatorComponents(new discord_js_1.SeparatorBuilder().setDivider(true).setSpacing(2));
+        container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent([
+            `📍 **Ação:** **${sol.acao_nome}** (${sol.acao_categoria})`,
+            `👤 **Solicitante:** <@${sol.jogador_id}> (\`${sol.jogador_tag}\`) • 👥 **Quantidade:** ${sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informada'}`,
+            `⏰ **Data & Horário:** 📅 ${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às 🕒 ${sol.horario_hora_inicio} (${sol.horario_duracao} min)`,
+            `📊 **Status:** ${constants_1.EMOJIS.PENDENTE} **PENDENTE DE ANÁLISE** • 📅 **Solicitada em:** ${timeUtils_1.TimeUtils.formatDateTimePtBr(sol.solicitada_em)}`
+        ].join('\n')));
+        // Ações da guarnição (dentro do card, estilo V2)
+        container.addActionRowComponents(new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
+            .setCustomId(`policia_aceitar_${sol.id}`)
+            .setLabel('Aceitar Solicitação')
+            .setEmoji('✅')
+            .setStyle(discord_js_1.ButtonStyle.Success), new discord_js_1.ButtonBuilder()
+            .setCustomId(`policia_rejeitar_${sol.id}`)
+            .setLabel('Rejeitar Solicitação')
+            .setEmoji('❌')
+            .setStyle(discord_js_1.ButtonStyle.Danger), new discord_js_1.ButtonBuilder()
+            .setCustomId(`policia_detalhes_${sol.id}`)
+            .setLabel('Ver Detalhes')
+            .setEmoji('📜')
+            .setStyle(discord_js_1.ButtonStyle.Secondary)));
+        container.addSeparatorComponents(new discord_js_1.SeparatorBuilder().setSpacing(2));
+        container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent([
+            'Clique nos botões acima para avaliar a solicitação.',
+            `*${IDENTIDADE}*`
+        ].join('\n')));
+        return { container };
+    }
+    /**
+     * Cartão V2 que SUBSTITUI o card de solicitação no canal da Polícia após a
+     * decisão (aprovação/rejeição): sem botões ativos, apenas o selo desabilitado.
+     */
+    static buildSolicitacaoDecididaV2(sol, opts) {
+        const aprovado = !!opts.aprovado;
+        const headerTexto = [
+            `${aprovado ? constants_1.EMOJIS.APROVADO : constants_1.EMOJIS.REJEITADO} **SOLICITAÇÃO ${aprovado ? 'APROVADA' : 'REJEITADA'}**`,
+            '',
+            `por **${opts.decisorTag}** em ${timeUtils_1.TimeUtils.formatDateTimePtBr(opts.decididaEm || new Date())}`
+        ].join('\n');
+        const container = new discord_js_1.ContainerBuilder().setAccentColor(aprovado ? constants_1.CORES.APROVADO : constants_1.CORES.REJEITADO);
+        // Seção só com thumbnail (regra do builder: seção SEM accessory quebra o toJSON)
+        if (typeof opts.avatarUrl === 'string' && opts.avatarUrl) {
+            container.addSectionComponents(new discord_js_1.SectionBuilder()
+                .addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(headerTexto))
+                .setThumbnailAccessory(new discord_js_1.ThumbnailBuilder().setURL(opts.avatarUrl)));
+        }
+        else {
+            container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(headerTexto));
+        }
+        container.addSeparatorComponents(new discord_js_1.SeparatorBuilder().setDivider(true).setSpacing(2));
+        const linhas = [
+            `📍 **Ação:** **${sol.acao_nome}** (${sol.acao_categoria})`,
+            `👤 **Solicitante:** <@${sol.jogador_id}> (\`${sol.jogador_tag}\`) • 👥 **Quantidade:** ${sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informada'}`,
+            `⏰ **Data & Horário:** 📅 ${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às 🕒 ${sol.horario_hora_inicio} (${sol.horario_duracao} min)`,
+            `📊 **Status:** ${aprovado ? `${constants_1.EMOJIS.APROVADO} **APROVADA**` : `${constants_1.EMOJIS.REJEITADO} **REJEITADA**`}`
+        ];
+        if (!aprovado && opts.motivo) {
+            linhas.push(`📝 **Motivo da rejeição:** ${opts.motivo}`);
+        }
+        container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(linhas.join('\n')));
+        const btn = new discord_js_1.ButtonBuilder()
+            .setCustomId(aprovado ? 'btn_desativado_aprovado' : 'btn_desativado_rejeitado')
+            .setLabel(`${aprovado ? 'Aprovada' : 'Rejeitada'} por ${opts.decisorTag}`.slice(0, 80))
+            .setEmoji(aprovado ? '🛡️' : '🚫')
+            .setStyle(aprovado ? discord_js_1.ButtonStyle.Success : discord_js_1.ButtonStyle.Danger)
+            .setDisabled(true);
+        container.addActionRowComponents(new discord_js_1.ActionRowBuilder().addComponents(btn));
+        container.addSeparatorComponents(new discord_js_1.SeparatorBuilder().setSpacing(2));
+        container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(`*${IDENTIDADE}*`));
+        return { container };
     }
     /** Cartão final: ação APROVADA cancelada PELA POLÍCIA (sem botões). */
     static buildAprovacaoCanceladaPelaPolicial(sol, canceladoPorTag, canceladaEm = new Date()) {
