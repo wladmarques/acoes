@@ -1,7 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TAMANHO_MAX_IMAGEM = exports.PREFIXO_MODAL_OCORRENCIA = exports.PREFIXO_BOTAO_OCORRENCIA = void 0;
+exports.TAMANHO_MAX_IMAGEM = exports.PREFIXO_MODAL_OCORRENCIA = exports.PREFIXO_BOTAO_OCORRENCIA = exports.PREFIXO_BOTAO_CANCELAR_POLICIA = exports.PREFIXO_BOTAO_CONFIRMAR_POLICIA = exports.PREFIXO_BOTAO_VOLTAR_POLICIA = void 0;
 exports.botaoRegistrarOcorrencia = botaoRegistrarOcorrencia;
+exports.botaoCancelarAcaoPolicia = botaoCancelarAcaoPolicia;
+exports.linhaAprovacaoPolicia = linhaAprovacaoPolicia;
+exports.linhaConfirmarCancelamentoPolicia = linhaConfirmarCancelamentoPolicia;
 exports.modalOcorrencia = modalOcorrencia;
 exports.validarImagem = validarImagem;
 exports.nomeArquivoSeguro = nomeArquivoSeguro;
@@ -13,6 +16,9 @@ const ocorrenciaService_1 = require("../services/ocorrenciaService");
 const constants_1 = require("../config/constants");
 const timeUtils_1 = require("../utils/timeUtils");
 exports.PREFIXO_BOTAO_OCORRENCIA = 'ocorrencia_registrar_';
+exports.PREFIXO_BOTAO_CANCELAR_POLICIA = 'policia_cancelar_acao_';
+exports.PREFIXO_BOTAO_CONFIRMAR_POLICIA = 'policia_confirmar_cancelar_acao_';
+exports.PREFIXO_BOTAO_VOLTAR_POLICIA = 'policia_voltar_cancelar_acao_';
 exports.PREFIXO_MODAL_OCORRENCIA = 'modal_ocorrencia_';
 const TIPOS_IMAGEM = /^image\/(png|jpe?g|gif|webp)$/i;
 exports.TAMANHO_MAX_IMAGEM = 8 * 1024 * 1024; // 8 MB
@@ -23,6 +29,30 @@ function botaoRegistrarOcorrencia(solicitacaoId) {
         .setLabel('Registrar Ocorrência')
         .setEmoji('🚨')
         .setStyle(discord_js_1.ButtonStyle.Danger);
+}
+/** Botão exibido ao lado de "Registrar Ocorrência" no cartão da polícia: cancela a ação aprovada. */
+function botaoCancelarAcaoPolicia(solicitacaoId) {
+    return new discord_js_1.ButtonBuilder()
+        .setCustomId(`${exports.PREFIXO_BOTAO_CANCELAR_POLICIA}${solicitacaoId}`)
+        .setLabel('Cancelar Ação')
+        .setEmoji('❌')
+        .setStyle(discord_js_1.ButtonStyle.Secondary);
+}
+/** Linha completa do cartão da polícia em ação APROVADA (ocorrência + cancelamento). */
+function linhaAprovacaoPolicia(solicitacaoId) {
+    return new discord_js_1.ActionRowBuilder().addComponents(botaoRegistrarOcorrencia(solicitacaoId), botaoCancelarAcaoPolicia(solicitacaoId));
+}
+/** Linha de confirmação do cancelamento pela Polícia (passo 1 → passo 2). */
+function linhaConfirmarCancelamentoPolicia(solicitacaoId) {
+    return new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
+        .setCustomId(`${exports.PREFIXO_BOTAO_CONFIRMAR_POLICIA}${solicitacaoId}`)
+        .setLabel('Confirmar cancelamento')
+        .setEmoji('❌')
+        .setStyle(discord_js_1.ButtonStyle.Danger), new discord_js_1.ButtonBuilder()
+        .setCustomId(`${exports.PREFIXO_BOTAO_VOLTAR_POLICIA}${solicitacaoId}`)
+        .setLabel('Voltar')
+        .setEmoji('↩️')
+        .setStyle(discord_js_1.ButtonStyle.Secondary));
 }
 /** Formulário (modal) da ocorrência: motivo, descrição, envolvidos e print opcional. */
 function modalOcorrencia(solicitacaoId, acaoNome) {

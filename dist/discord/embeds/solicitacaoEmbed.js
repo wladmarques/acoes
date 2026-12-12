@@ -128,6 +128,26 @@ class SolicitacaoEmbedBuilder {
         }
         return embed;
     }
+    /** Confirmação do cancelamento de ação APROVADA iniciado PELA POLÍCIA (passo 1). */
+    static buildAprovacaoConfirmarCancelamentoPelaPolicial(sol) {
+        return new discord_js_1.EmbedBuilder()
+            .setColor(constants_1.CORES.PENDENTE)
+            .setTitle(`🚔 CONFIRMAR CANCELAMENTO (POLÍCIA) — ${String(sol.acao_nome || '').toUpperCase()}`)
+            .setDescription(`A **Polícia** está prestes a **cancelar o agendamento aprovado** desta ação.\n\nO horário voltará a ficar **disponível para outros jogadores** e o **jogador será notificado por DM**.\n\n*Esta ação não é reversível.*`)
+            .addFields({ name: '📅 Data', value: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data), inline: true }, { name: '⏰ Horário', value: String(sol.horario_hora_inicio || '-'), inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}>`, inline: true }, { name: '👮 Aprovada por', value: sol.policial_id ? `<@${sol.policial_id}>` : '-', inline: true })
+            .setFooter({ text: 'Confirme para efetivar o cancelamento ou volte sem cancelar.' })
+            .setTimestamp();
+    }
+    /** Cartão final: ação APROVADA cancelada PELA POLÍCIA (sem botões). */
+    static buildAprovacaoCanceladaPelaPolicial(sol, canceladoPorTag, canceladaEm = new Date()) {
+        return new discord_js_1.EmbedBuilder()
+            .setColor(constants_1.CORES.CANCELADO)
+            .setTitle(`❌ AÇÃO CANCELADA — ${String(sol.acao_nome || '').toUpperCase()}`)
+            .setDescription(`O agendamento aprovado para a ação abaixo foi **cancelado pela Polícia**. O horário voltou a ficar disponível.`)
+            .addFields({ name: '📅 Data', value: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data), inline: true }, { name: '⏰ Horário', value: String(sol.horario_hora_inicio || '-'), inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}>`, inline: true }, { name: '👥 Participantes', value: sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informado', inline: true }, { name: '🚔 Cancelada por', value: `${String(canceladoPorTag || 'Polícia')} (${timeUtils_1.TimeUtils.formatDateTimePtBr(canceladaEm)})`, inline: true }, { name: '🛡️ Status', value: '❌ **CANCELADA pela Polícia**', inline: true })
+            .setFooter({ text: `Solicitação #${sol.id} • O jogador foi notificado do cancelamento.` })
+            .setTimestamp();
+    }
 }
 exports.SolicitacaoEmbedBuilder = SolicitacaoEmbedBuilder;
 //# sourceMappingURL=solicitacaoEmbed.js.map

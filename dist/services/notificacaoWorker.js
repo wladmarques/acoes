@@ -132,7 +132,7 @@ class NotificacaoWorker {
                         // cancelamento (somente o jogador solicitante pode usá-lo).
                         // O ID de cada mensagem é gravado p/ o cartão ser atualizado no cancelamento.
                         if (noServidorPolicia) {
-                            const rowOcorrencia = new discord_js_1.ActionRowBuilder().addComponents((0, ocorrenciaDiscord_1.botaoRegistrarOcorrencia)(sol.id));
+                            const rowOcorrencia = (0, ocorrenciaDiscord_1.linhaAprovacaoPolicia)(sol.id);
                             const msgPolicia = await channel.send({ embeds: [embed], components: [rowOcorrencia], allowedMentions: { parse: [] } });
                             await solicitacoesRepository_1.SolicitacoesRepository.atualizarMensagemAprovacaoIdPolicia(sol.id, msgPolicia.id);
                         } else {

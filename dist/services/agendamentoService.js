@@ -389,6 +389,91 @@ class AgendamentoService {
         });
     }
     /**
+     * Cancelamento de ação APROVADA pela POLÍCIA (botão no cartão da polícia).
+     * Mesmas regras do cancelamento pelo jogador (status + antecedência mínima);
+     * o jogador é notificado por DM e o cartão dele é atualizado pelo handler.
+     */
+    static async cancelarAprovadaPelaPolicial(solicitacaoId, policialId, policialTag, guildId) {
+        return mutex_1.dbTransactionMutex.runExclusive(async () => {
+            const db = await (0, connection_1.getDatabase)();
+            const config = await configRepository_1.ConfigRepository.obterConfig(guildId);
+            await db.run('BEGIN IMMEDIATE TRANSACTION;');
+            try {
+                const sol = await solicitacoesRepository_1.SolicitacoesRepository.buscarPorId(solicitacaoId);
+                if (!sol) {
+                    await db.run('ROLLBACK;');
+                    return { sucesso: false, motivo: 'Solicitação não encontrada.' };
+                }
+                if (sol.status !== 'APROVADA') {
+                    await db.run('ROLLBACK;');
+                    return { sucesso: false, motivo: `Não é possível cancelar: a solicitação está com status '${sol.status}'.` };
+                }
+                const horario = await db.get('SELECT * FROM horarios WHERE id = ?', [sol.horario_id]);
+                if (!horario) {
+                    await db.run('ROLLBACK;');
+                    return { sucesso: false, motivo: 'Horário vinculado à solicitação não encontrado.' };
+                }
+                // Mesma regra de antecedência mínima do cancelamento pelo jogador
+                const inicio = timeUtils_1.TimeUtils.parseDateAndTime(horario.data, horario.hora_inicio, config.timezone);
+                const minutosRestantes = Math.floor((inicio.getTime() - Date.now()) / 60000);
+                if (minutosRestantes < 0) {
+                    await db.run('ROLLBACK;');
+                    return { sucesso: false, motivo: 'A ação já começou: para problemas durante a ação, use **Registrar Ocorrência** (ou acione a Administração).' };
+                }
+                if (minutosRestantes < this.MIN_ANTecedENCIA_CANCELAMENTO) {
+                    await db.run('ROLLBACK;');
+                    return { sucesso: false, motivo: `A ação começa em ${minutosRestantes} min. O cancelamento só é permitido com ${this.MIN_ANTecedENCIA_CANCELAMENTO} minutos de antecedência do início.` };
+                }
+                const agora = new Date().toISOString();
+                await db.run(`UPDATE solicitacoes
+       SET status = 'CANCELADA', motivo_cancelamento = ?, decidido_em = ?
+       WHERE id = ? AND status = 'APROVADA'`, [`Cancelada pela Polícia (${policialTag})`, agora, solicitacaoId]);
+                // Libera o horário para DISPONÍVEL novamente
+                await db.run(`UPDATE horarios
+       SET status = 'DISPONIVEL', solicitacao_ativa_id = NULL, atualizado_em = ?
+       WHERE id = ?`, [agora, sol.horario_id]);
+                await db.run('COMMIT;');
+                await solicitacoesRepository_1.SolicitacoesRepository.adicionarHistorico(solicitacaoId, 'CANCELADA_PELA_POLICIA', policialId, policialTag, `Ação aprovada cancelada pela Polícia com ${minutosRestantes} min de antecedência`);
+                await auditoriaRepository_1.AuditoriaRepository.registrar({
+                    usuario_id: policialId,
+                    usuario_tag: policialTag,
+                    operacao: 'CANCELAR_APROVADA_PELA_POLICIA',
+                    entidade: 'solicitacoes',
+                    entidade_id: String(solicitacaoId),
+                    estado_anterior: 'APROVADA',
+                    estado_posterior: 'CANCELADA',
+                    justificativa: `Cancelada pela Polícia com ${minutosRestantes} min de antecedência do início`
+                });
+                const solCompleta = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solicitacaoId);
+                if (solCompleta) {
+                    // DM ao jogador solicitante
+                    await notificacoesRepository_1.NotificacoesRepository.enfileirar('DM_JOGADOR', 'USUARIO', sol.jogador_id, {
+                        titulo: 'Agendamento Cancelado pela Polícia',
+                        mensagem: `Seu agendamento para a ação **${solCompleta.acao_nome}** em **${timeUtils_1.TimeUtils.formatDatePtBr(solCompleta.horario_data)} às ${solCompleta.horario_hora_inicio}** foi **cancelado pela Polícia**.\nO horário voltou a ficar disponível. Para mais detalhes, procure a guarnição responsável ou a Administração.`
+                    }, solicitacaoId, `dm_cancel_policia_${solicitacaoId}`);
+                    // Horário voltou a ficar disponível
+                    if (config.canal_horarios_livres_id) {
+                        await notificacoesRepository_1.NotificacoesRepository.enfileirar('HORARIO_LIBERADO', 'CANAL', config.canal_horarios_livres_id, {
+                            acao_nome: solCompleta.acao_nome,
+                            data: solCompleta.horario_data,
+                            hora: solCompleta.horario_hora_inicio,
+                            motivo: 'A Polícia cancelou a ação APROVADA. O horário voltou a ficar disponível.'
+                        }, solicitacaoId, `horario_liberado_cancel_policia_${solicitacaoId}`);
+                    }
+                }
+                return { sucesso: true, motivo: 'Ação cancelada com sucesso: horário liberado e jogador notificado.' };
+            }
+            catch (err) {
+                try {
+                    await db.run('ROLLBACK;');
+                }
+                catch { }
+                logger_1.logger.error('[AGENDAMENTO] Erro ao cancelar ação aprovada pela Polícia:', err);
+                return { sucesso: false, motivo: err?.message || 'Erro interno ao processar cancelamento.' };
+            }
+        });
+    }
+    /**
      * Cancelamento administrativo de agendamento (inclusive após aprovação)
      */
     static async cancelarPeloAdmin(solicitacaoId, adminId, adminTag, guildId, motivo, liberarHorario = true) {
