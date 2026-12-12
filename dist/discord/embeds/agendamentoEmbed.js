@@ -291,6 +291,33 @@ class AgendamentoEmbedBuilder {
             .setStyle(discord_js_1.ButtonStyle.Primary)));
         return { container };
     }
+    /**
+     * Estado final do fluxo V2 — substitui o card do passo 3 NO LUGAR.
+     * A edição do modal precisa do payload Components v2 + flag 32768
+     * (tratado no modalHandler; aqui só monta o container).
+     */
+    static buildResultadoEnviado({ acaoNome, data, hora, quantidade }) {
+        const container = this.novoContainer(constants_1.CORES.DISPONIVEL);
+        container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(
+            `${emojiCodes_1.E('check')} **Solicitação enviada com sucesso!**\n\n` +
+            `${emojiCodes_1.E('info')} **Ação:** ${acaoNome}\n` +
+            `${emojiCodes_1.E('relogio_horarios')} **Quando:** ${data} às ${hora}\n` +
+            `${emojiCodes_1.E('grafico')} **Pessoas:** ${quantidade}\n\n` +
+            `${emojiCodes_1.E('cadeado')} Aguardando análise da Polícia — o resultado chega por **DM** e no **canal de avisos**.\n\n*${IDENTIDADE}*`));
+        return { container };
+    }
+    /** Falha do envio no fluxo V2 (o horário pode já ter saído) — botão de recomeçar. */
+    static buildResultadoFalha(motivo) {
+        const container = this.novoContainer(constants_1.CORES.SUSPENSO);
+        container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(
+            `${emojiCodes_1.E('alerta')} **Não foi possível enviar a solicitação**\n\n${motivo}\n\n*${IDENTIDADE}*`));
+        container.addActionRowComponents(new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
+            .setCustomId('agendar_iniciar')
+            .setLabel('Agendar novamente')
+            .setEmoji(emojiCodes_1.E('refresh'))
+            .setStyle(discord_js_1.ButtonStyle.Primary)));
+        return { container };
+    }
 }
 exports.AgendamentoEmbedBuilder = AgendamentoEmbedBuilder;
 //# sourceMappingURL=agendamentoEmbed.js.map
