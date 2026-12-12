@@ -7,6 +7,7 @@ const CAMPOS_EDITAVEIS = [
     'cargo_policia_id',
     'cargo_admin_id',
     'cargo_policia_guild_policia_id',
+    'cargo_ilegal_id',
     'canal_painel_publico_id',
     'canal_solicitacoes_policia_id',
     'canal_notificacoes_decisoes_id',

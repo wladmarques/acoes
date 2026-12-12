@@ -673,6 +673,11 @@
                 <label>Cargo de Administrador (ID)</label>
                 <input type="text" id="cfg-admin-role" class="form-control" placeholder="Ex: 999999999999999999">
               </div>
+              <div class="form-group">
+                <label>Cargo dos Ilegais (ID)</label>
+                <input type="text" id="cfg-ilegal-role" class="form-control" placeholder="Ex: 1562836739276542058">
+                <small style="color: var(--text-muted);">Mencionado no aviso de horário disponível (Discord da cidade).</small>
+              </div>
             </div>
 
             <h4 style="color: var(--primary); margin: 20px 0 10px;">📢 IDs de Canais de Texto</h4>
@@ -2518,6 +2523,7 @@
         document.getElementById('cfg-policia-role').value = cfg.cargo_policia_id || '';
         document.getElementById('cfg-policia-guild-role').value = cfg.cargo_policia_guild_policia_id || '';
         document.getElementById('cfg-admin-role').value = cfg.cargo_admin_id || '';
+        document.getElementById('cfg-ilegal-role').value = cfg.cargo_ilegal_id || '';
         document.getElementById('cfg-ch-painel').value = cfg.canal_painel_publico_id || '';
         document.getElementById('cfg-ch-policia').value = cfg.canal_solicitacoes_policia_id || '';
         document.getElementById('cfg-ch-decisoes').value = cfg.canal_notificacoes_decisoes_id || '';
@@ -2590,6 +2596,7 @@
         cargo_policia_id: document.getElementById('cfg-policia-role').value.trim() || null,
         cargo_policia_guild_policia_id: document.getElementById('cfg-policia-guild-role').value.trim() || null,
         cargo_admin_id: document.getElementById('cfg-admin-role').value.trim() || null,
+        cargo_ilegal_id: document.getElementById('cfg-ilegal-role').value.trim() || null,
         canal_painel_publico_id: document.getElementById('cfg-ch-painel').value.trim() || null,
         canal_solicitacoes_policia_id: document.getElementById('cfg-ch-policia').value.trim() || null,
         canal_notificacoes_decisoes_id: document.getElementById('cfg-ch-decisoes').value.trim() || null,

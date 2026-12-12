@@ -17,7 +17,8 @@ exports.data = new discord_js_1.SlashCommandBuilder()
     .setName('cargos')
     .setDescription('Configura os cargos autorizados do servidor')
     .addRoleOption(opt => opt.setName('cargo_policia').setDescription('Cargo dos policiais autorizados a avaliar ações').setRequired(false))
-    .addRoleOption(opt => opt.setName('cargo_admin').setDescription('Cargo da staff/administração com controle total').setRequired(false)))
+    .addRoleOption(opt => opt.setName('cargo_admin').setDescription('Cargo da staff/administração com controle total').setRequired(false))
+    .addRoleOption(opt => opt.setName('cargo_ilegal').setDescription('Cargo dos ilegais — mencionado no aviso de horário disponível').setRequired(false)))
     // SUBCOMMAND: CANAIS
     .addSubcommand(sub => sub
     .setName('canais')
@@ -75,11 +76,14 @@ async function execute(interaction) {
     if (sub === 'cargos') {
         const cargoPol = interaction.options.getRole('cargo_policia');
         const cargoAdm = interaction.options.getRole('cargo_admin');
+        const cargoIl = interaction.options.getRole('cargo_ilegal');
         const update = {};
         if (cargoPol)
             update.cargo_policia_id = cargoPol.id;
         if (cargoAdm)
             update.cargo_admin_id = cargoAdm.id;
+        if (cargoIl)
+            update.cargo_ilegal_id = cargoIl.id;
         if (Object.keys(update).length === 0) {
             await interaction.editReply({ content: '⚠️ Nenhum cargo foi informado para atualização.' });
             return;
