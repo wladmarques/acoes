@@ -165,11 +165,14 @@ class SolicitacaoEmbedBuilder {
             container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent(headerTexto));
         }
         container.addSeparatorComponents(new discord_js_1.SeparatorBuilder().setDivider(true).setSpacing(2));
+        const quantidadeTxt = sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informada';
         container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent([
             `📍 **Ação:** **${sol.acao_nome}** (${sol.acao_categoria})`,
-            `👤 **Solicitante:** <@${sol.jogador_id}> (\`${sol.jogador_tag}\`) • 👥 **Quantidade:** ${sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informada'}`,
-            `⏰ **Data & Horário:** 📅 ${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às 🕒 ${sol.horario_hora_inicio} (${sol.horario_duracao} min)`,
-            `📊 **Status:** ${constants_1.EMOJIS.PENDENTE} **PENDENTE DE ANÁLISE** • 📅 **Solicitada em:** ${timeUtils_1.TimeUtils.formatDateTimePtBr(sol.solicitada_em)}`
+            `👤 **Solicitante:** <@${sol.jogador_id}> (\`${sol.jogador_tag}\`)`,
+            `👥 **Quantidade:** ${quantidadeTxt}`,
+            `⏰ **Data & Horário:** ${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às ${sol.horario_hora_inicio} (${sol.horario_duracao} min)`,
+            `📊 **Status:** ${constants_1.EMOJIS.PENDENTE} **PENDENTE DE ANÁLISE**`,
+            `🕒 **Solicitada em:** ${timeUtils_1.TimeUtils.formatDateTimePtBr(sol.solicitada_em)}`
         ].join('\n')));
         // Ações da guarnição (dentro do card, estilo V2)
         container.addActionRowComponents(new discord_js_1.ActionRowBuilder().addComponents(new discord_js_1.ButtonBuilder()
@@ -216,8 +219,9 @@ class SolicitacaoEmbedBuilder {
         container.addSeparatorComponents(new discord_js_1.SeparatorBuilder().setDivider(true).setSpacing(2));
         const linhas = [
             `📍 **Ação:** **${sol.acao_nome}** (${sol.acao_categoria})`,
-            `👤 **Solicitante:** <@${sol.jogador_id}> (\`${sol.jogador_tag}\`) • 👥 **Quantidade:** ${sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informada'}`,
-            `⏰ **Data & Horário:** 📅 ${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às 🕒 ${sol.horario_hora_inicio} (${sol.horario_duracao} min)`,
+            `👤 **Solicitante:** <@${sol.jogador_id}> (\`${sol.jogador_tag}\`)`,
+            `👥 **Quantidade:** ${sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informada'}`,
+            `⏰ **Data & Horário:** ${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às ${sol.horario_hora_inicio} (${sol.horario_duracao} min)`,
             `📊 **Status:** ${aprovado ? `${constants_1.EMOJIS.APROVADO} **APROVADA**` : `${constants_1.EMOJIS.REJEITADO} **REJEITADA**`}`
         ];
         if (!aprovado && opts.motivo) {
