@@ -145,8 +145,11 @@ class SolicitacaoEmbedBuilder {
      * no canal da Polícia. Mesmo estilo do painel de "marcar ação": cabeçalho
      * com logo (avatar do bot), seções e botões de avaliação DENTRO do card.
      */
-    static buildSolicitacaoPoliciaV2(sol, avatarUrl = null) {
+    static buildSolicitacaoPoliciaV2(sol, avatarUrl = null, mentionRoleId = null) {
+        // Mensagens V2 não têm campo `content`: a menção ao cargo vai DENTRO do
+        // card (primeira linha do cabeçalho) para alertar a guarnição.
         const headerTexto = [
+            ...(mentionRoleId ? [`<@&${mentionRoleId}>`] : []),
             `${constants_1.EMOJIS.POLICIA} **NOVA SOLICITAÇÃO DE AÇÃO #${sol.id}**`,
             '',
             'Uma nova ação foi solicitada e aguarda **autorização da Polícia**.'
