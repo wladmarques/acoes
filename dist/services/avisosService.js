@@ -88,7 +88,7 @@ class AvisosService {
     static montarMensagemAviso(d) {
         const embed = new discord_js_1.EmbedBuilder()
             .setColor(constants_1.CORES.ADMIN)
-            .setAuthor({ name: `👮 ${d.policialNome}`, iconURL: d.policialAvatarUrl || undefined })
+            .setAuthor({ name: d.policialNome, iconURL: d.policialAvatarUrl || undefined })
             .setTitle(`📢 ${d.titulo}`.slice(0, 256))
             .setDescription(d.mensagem.slice(0, 4000))
             .setFooter({ text: `Aviso oficial publicado por ${d.policialNome}`.slice(0, 2048) })
