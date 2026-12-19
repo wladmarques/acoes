@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AgendamentoService = void 0;
 const connection_1 = require("../database/connection");
+const env_1 = require("../config/env");
 const solicitacoesRepository_1 = require("../database/repositories/solicitacoesRepository");
 const auditoriaRepository_1 = require("../database/repositories/auditoriaRepository");
 const notificacoesRepository_1 = require("../database/repositories/notificacoesRepository");
@@ -10,6 +11,13 @@ const organizacoesRepository_1 = require("../database/repositories/organizacoesR
 const timeUtils_1 = require("../utils/timeUtils");
 const mutex_1 = require("../utils/mutex");
 const logger_1 = require("../utils/logger");
+async function avisarCancelamento(config, sol, ator, tag) {
+    const canais = [...new Set([config.canal_notificacoes_decisoes_id, config.canal_notificacoes_decisoes_guild_policia_id || config.canal_solicitacoes_policia_id, config.canal_aprovadas_vantus_id].map(id => String(id || '').trim()).filter(Boolean))];
+    for (const canalId of canais) {
+        await notificacoesRepository_1.NotificacoesRepository.enfileirar('CANCELAMENTO', 'CANAL', canalId,
+            { solicitacao: sol, cancelado_por_tag: tag, cancelado_por_tipo: ator }, sol.id, `cancelamento_${ator}_${canalId}_${sol.id}`);
+    }
+}
 class AgendamentoService {
     /** Minutos de antecedência mínima para o jogador cancelar uma ação APROVADA. */
     static MIN_ANTecedENCIA_CANCELAMENTO = 15;
@@ -17,7 +25,7 @@ class AgendamentoService {
      * Realiza a reserva de um horário de forma estritamente transacional e atômica.
      * Garante que dois jogadores nunca conseguirão agendar o mesmo horário simultaneamente.
      */
-    static async solicitarHorario(horarioId, jogadorId, jogadorTag, guildId, organizacaoId = null, quantidade = null) {
+    static async solicitarHorario(horarioId, jogadorId, jogadorTag, guildId, organizacaoId = null, quantidade = null, grupoLivre = null) {
         return mutex_1.dbTransactionMutex.runExclusive(async () => {
             const db = await (0, connection_1.getDatabase)();
             const config = await configRepository_1.ConfigRepository.obterConfig(guildId);
@@ -52,15 +60,16 @@ class AgendamentoService {
                 }
                 // 2.1. Organização: o jogador precisa pertencer a uma organização cadastrada
                 // (identificada pelo cargo do Discord informado no botão de confirmação).
-                if (!organizacaoId) {
+                const origemVantus = !!env_1.env.DISCORD_GUILD_VANTUS_ID && guildId === env_1.env.DISCORD_GUILD_VANTUS_ID;
+                if (!organizacaoId && !origemVantus) {
                     await db.run('ROLLBACK;');
                     return {
                         sucesso: false,
                         motivo: 'Não foi possível identificar a organização do seu cargo no Discord. Para marcar ações, você precisa pertencer a uma organização cadastrada — confira seu cargo com a administração.'
                     };
                 }
-                const organizacao = await organizacoesRepository_1.OrganizacoesRepository.buscarPorId(organizacaoId);
-                if (!organizacao) {
+                const organizacao = organizacaoId ? await organizacoesRepository_1.OrganizacoesRepository.buscarPorId(organizacaoId) : null;
+                if (organizacaoId && !organizacao) {
                     await db.run('ROLLBACK;');
                     return { sucesso: false, motivo: 'A organização vinculada ao seu cargo não está mais cadastrada. Fale com a administração.' };
                 }
@@ -99,9 +108,9 @@ class AgendamentoService {
                 // 3.1. Validação de limites diários: organização (por porte) e limite global
                 const porteAcao = acao.porte || 'MEDIO';
                 const limiteOrg = {
-                    'PEQUENO': organizacao.limite_pequeno_dia,
-                    'MEDIO': organizacao.limite_medio_dia,
-                    'GRANDE': organizacao.limite_grande_dia
+                    'PEQUENO': organizacao?.limite_pequeno_dia,
+                    'MEDIO': organizacao?.limite_medio_dia,
+                    'GRANDE': organizacao?.limite_grande_dia
                 }[porteAcao] ?? 0;
                 if (limiteOrg > 0) {
                     const aprovadasOrg = await organizacoesRepository_1.OrganizacoesRepository.contarAprovadasNoDia(horario.data, porteAcao, organizacao.id);
@@ -156,8 +165,8 @@ class AgendamentoService {
                 ]);
                 // 4. Insere a solicitação com status PENDENTE (vinculada à organização do jogador)
                 const solResult = await db.run(`INSERT INTO solicitacoes (
-            horario_id, acao_id, jogador_id, jogador_tag, status, solicitada_em, historico, organizacao_id, quantidade
-          ) VALUES (?, ?, ?, ?, 'PENDENTE', ?, ?, ?, ?)`, [horario.id, acao.id, jogadorId, jogadorTag, agora, historicoInicial, organizacao.id, quantidade]);
+            horario_id, acao_id, jogador_id, jogador_tag, status, solicitada_em, historico, organizacao_id, quantidade, grupo_livre, origem_guild_id
+          ) VALUES (?, ?, ?, ?, 'PENDENTE', ?, ?, ?, ?, ?, ?)`, [horario.id, acao.id, jogadorId, jogadorTag, agora, historicoInicial, organizacao?.id ?? null, quantidade, origemVantus && !organizacao ? (String(grupoLivre || '').trim().slice(0, 100) || null) : null, guildId]);
                 const solicitacaoId = solResult.lastID;
                 // 5. Atualiza o horário para RESERVADO de forma condicional
                 const updateResult = await db.run(`UPDATE horarios 
@@ -366,6 +375,12 @@ class AgendamentoService {
                             cancelado_por_tag: jogadorTag
                         }, solicitacaoId, `cancelamento_principal_${solicitacaoId}`);
                     }
+                    const canalVantus = String(config.canal_aprovadas_vantus_id || '').trim();
+                    if (canalVantus && canalVantus !== canalPrincipal && canalVantus !== canalPolicia) {
+                        await notificacoesRepository_1.NotificacoesRepository.enfileirar('CANCELAMENTO', 'CANAL', canalVantus, {
+                            solicitacao: solCompleta, cancelado_por_tag: jogadorTag
+                        }, solicitacaoId, `cancelamento_vantus_${solicitacaoId}`);
+                    }
                     // Horário voltou a ficar disponível
                     if (config.canal_horarios_livres_id) {
                         await notificacoesRepository_1.NotificacoesRepository.enfileirar('HORARIO_LIBERADO', 'CANAL', config.canal_horarios_livres_id, {
@@ -446,6 +461,7 @@ class AgendamentoService {
                 });
                 const solCompleta = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solicitacaoId);
                 if (solCompleta) {
+                    await avisarCancelamento(config, solCompleta, 'policia', policialTag);
                     // DM ao jogador solicitante
                     await notificacoesRepository_1.NotificacoesRepository.enfileirar('DM_JOGADOR', 'USUARIO', sol.jogador_id, {
                         titulo: 'Agendamento Cancelado pela Polícia',
@@ -512,6 +528,7 @@ class AgendamentoService {
                     justificativa: motivo
                 });
                 const solCompleta = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solicitacaoId);
+                if (solCompleta) await avisarCancelamento(config, solCompleta, 'admin', adminTag);
                 // DM ao jogador
                 await notificacoesRepository_1.NotificacoesRepository.enfileirar('DM_JOGADOR', 'USUARIO', sol.jogador_id, {
                     titulo: 'Agendamento Cancelado pela Administração',

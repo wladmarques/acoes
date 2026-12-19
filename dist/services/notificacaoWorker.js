@@ -104,6 +104,11 @@ class NotificacaoWorker {
                     }
                     else if (item.tipo === 'APROVACAO') {
                         const sol = payload.solicitacao;
+                        const estadoAtual = await solicitacoesRepository_1.SolicitacoesRepository.buscarPorId(sol.id);
+                        if (!estadoAtual || estadoAtual.status !== 'APROVADA') {
+                            await notificacoesRepository_1.NotificacoesRepository.marcarEnviada(item.id);
+                            continue;
+                        }
                         const embed = new discord_js_1.EmbedBuilder()
                             .setColor(constants_1.CORES.APROVADO)
                             .setTitle(`🟢 AÇÃO APROVADA — ${sol.acao_nome.toUpperCase()}`)
@@ -111,6 +116,7 @@ class NotificacaoWorker {
                             .addFields({ name: '📅 Data', value: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data), inline: true }, { name: '⏰ Horário', value: sol.horario_hora_inicio, inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}>`, inline: true }, { name: '👥 Participantes', value: sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informado', inline: true }, { name: '👮 Oficial Responsável', value: `<@${sol.policial_id}>${payload.policial_tag ? ` (${payload.policial_tag})` : ''}`, inline: true }, { name: '🛡️ Status', value: '🔵 **Aprovada pela Polícia**', inline: true })
                             .setFooter({ text: 'Cidade FiveM • Gestão Oficial de Ações' })
                             .setTimestamp();
+                        if (sol.grupo_livre) embed.addFields({ name: '👥 Grupo', value: String(sol.grupo_livre).slice(0, 100), inline: true });
                         if (sol.acao_imagem_url) {
                             embed.setImage(sol.acao_imagem_url);
                         }
@@ -129,7 +135,15 @@ class NotificacaoWorker {
                                 .setEmoji('❌')
                                 .setStyle(discord_js_1.ButtonStyle.Secondary));
                             const msgPrincipal = await channel.send({ embeds: [embed], components: [rowCancelar], allowedMentions: { parse: [] } });
-                            await solicitacoesRepository_1.SolicitacoesRepository.atualizarMensagemAprovacaoId(sol.id, msgPrincipal.id);
+                            if (env_1.env.DISCORD_GUILD_VANTUS_ID && channel.guild?.id === env_1.env.DISCORD_GUILD_VANTUS_ID)
+                                await solicitacoesRepository_1.SolicitacoesRepository.atualizarMensagemAprovacaoIdVantus(sol.id, msgPrincipal.id);
+                            else
+                                await solicitacoesRepository_1.SolicitacoesRepository.atualizarMensagemAprovacaoId(sol.id, msgPrincipal.id);
+                        }
+                        // Um cancelamento pode ter ocorrido enquanto a mensagem era enviada.
+                        const depoisDoEnvio = await solicitacoesRepository_1.SolicitacoesRepository.buscarPorId(sol.id);
+                        if (depoisDoEnvio?.status === 'CANCELADA') {
+                            await require('./sincronizarAprovacoes').sincronizarAprovacoesCanceladas(client, env_1.env.DISCORD_GUILD_ID, sol.id);
                         }
                         await notificacoesRepository_1.NotificacoesRepository.marcarEnviada(item.id);
                     }
@@ -137,10 +151,11 @@ class NotificacaoWorker {
                         // Ação APROVADA cancelada pelo jogador: card dedicado (Polícia com menção ao
                         // cargo e espelho no servidor principal)
                         const sol = payload.solicitacao;
+                        const por = payload.cancelado_por_tipo === 'admin' ? 'pela Administração' : payload.cancelado_por_tipo === 'policia' ? 'pela Polícia' : 'pelo jogador solicitante';
                         const embedCancel = new discord_js_1.EmbedBuilder()
                             .setColor(constants_1.CORES.CANCELADO)
                             .setTitle(`❌ AÇÃO CANCELADA — ${String(sol.acao_nome || '').toUpperCase()}`)
-                            .setDescription(`O agendamento APROVADO abaixo foi **cancelado pelo jogador solicitante** e o horário foi liberado.`)
+                            .setDescription(`O agendamento abaixo foi **cancelado ${por}**.`)
                             .addFields({ name: '📅 Data', value: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data), inline: true }, { name: '⏰ Horário', value: String(sol.horario_hora_inicio || '-'), inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}>`, inline: true }, { name: '👮 Aprovada por', value: sol.policial_id ? `<@${sol.policial_id}>` : '-', inline: true }, { name: '🚫 Cancelada por', value: String(payload.cancelado_por_tag || sol.jogador_tag || 'Jogador'), inline: true }, { name: '🕒 Cancelada em', value: timeUtils_1.TimeUtils.formatDateTimePtBr(new Date()), inline: true })
                             .setFooter({ text: `Solicitação #${sol.id} • A ação não será realizada.` })
                             .setTimestamp();

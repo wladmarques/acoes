@@ -181,3 +181,13 @@ npm start
 > ℹ️ **Versão final de produção:** o sistema é entregue **sem nenhuma ação, horário, solicitação ou log de exemplo**. Todo o conteúdo é cadastrado pela administração (Painel Web ou `/acao criar`). Não existe senha padrão do Painel Web — defina `WEB_ADMIN_PASSWORD`.
 
 Consulte o arquivo **[DEPLOY_SQUARECLOUD.md](./DEPLOY_SQUARECLOUD.md)** para o guia completo de deploy em produção na **Square Cloud**.
+
+### Discord VANTUS (painel de ações adicional)
+
+1. Adicione o bot aos três servidores e habilite o intent privilegiado **Server Members** no Developer Portal; ele precisa consultar os membros e cargos do Discord do ilegal.
+2. Configure `DISCORD_GUILD_VANTUS_ID` no ambiente com o ID do Discord VANTUS e reinicie o bot. `DISCORD_GUILD_ID` continua sendo o Discord do ilegal e `DISCORD_GUILD_POLICIA_ID` o da Polícia.
+3. No painel web, em **Configurações → Canais do Discord VANTUS**, informe o cargo de cidadão autorizado e os canais de painel, aprovadas, negadas e ocorrências. Alternativamente, o cargo pode ser definido em `VANTUS_CIDADAO_ROLE_ID` no ambiente; o valor do painel tem prioridade. O bot precisa visualizar e enviar mensagens nesses canais.
+4. O painel do VANTUS é publicado automaticamente e compartilha as mesmas vagas e limites do painel do ilegal. Ao enviar a solicitação, o cargo de cidadão é verificado novamente. Os cargos do usuário no Discord do ilegal são comparados às organizações cadastradas no painel. Se não for membro daquele servidor ou não possuir cargo de organização, o grupo opcional informado é registrado com o nome e ID do solicitante. Se não for possível consultar o servidor ou houver mais de uma organização identificada, a solicitação é bloqueada até a administração corrigir o acesso/cargos.
+5. Aprovadas, negadas e ocorrências também são enviadas aos canais VANTUS configurados. Os relatórios compartilham os mesmos registros por família ou jogador; o grupo livre não se torna uma organização cadastrada. Nos cartões de aprovadas, apenas o solicitante pode usar o botão de cancelamento, respeitando a antecedência existente. A staff mantém o cancelamento pelo painel web.
+
+Teste local: `node --test tests/*.test.js`. Após configurar IDs, valide os três servidores com uma solicitação, uma aprovação, um cancelamento e uma ocorrência antes de usar em produção.

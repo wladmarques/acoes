@@ -60,7 +60,8 @@ class RelatorioService {
         const nomePorOrganizacao = new Map(organizacoes.map(o => [o.id, o.nome]));
         const solsComOcorrencia = new Set(ocorrencias.map(o => o.solicitacao_id));
         // Nomes exibidos = apelido atual no servidor da Polícia (ex.: "Cel Marques"), não o usuário do Discord
-        await nomesService_1.NomesService.aplicar(todasSolicitacoes);
+        // Preserva o nome capturado no servidor de origem para os solicitantes.
+        await nomesService_1.NomesService.aplicar(todasSolicitacoes, [['policial_id', 'policial_tag']]);
         await nomesService_1.NomesService.aplicar(ocorrencias);
         // Contagens globais de referência temporal para a semana e mês
         const limiteSemanaStr = new Date(agora.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
@@ -157,8 +158,9 @@ class RelatorioService {
                 estJog = {
                     jogador_tag: sol.jogador_tag,
                     jogador_id: sol.jogador_id,
-                    organizacao_id: null,
-                    organizacao_nome: null,
+                    organizacao_id: sol.organizacao_id || null,
+                    organizacao_nome: sol.organizacao_id ? (nomePorOrganizacao.get(sol.organizacao_id) || null) : null,
+                    grupo_livre: sol.grupo_livre || null,
                     total: 0,
                     aprovadas: 0,
                     rejeitadas: 0,
@@ -167,10 +169,7 @@ class RelatorioService {
                 };
                 mapaJogadores.set(chaveJog, estJog);
             }
-            // Organização do jogador: a mais recente não nula (iteramos do mais novo p/ mais antigo)
-            if (!estJog.organizacao_id && sol.organizacao_id)
-                estJog.organizacao_id = sol.organizacao_id;
-            estJog.organizacao_nome = estJog.organizacao_id ? (nomePorOrganizacao.get(estJog.organizacao_id) || null) : null;
+            // A atribuição exibida é a da solicitação mais recente, inclusive sem família.
             estJog.total++;
             if (sol.status === 'APROVADA' || sol.status === 'CONCLUIDA')
                 estJog.aprovadas++;

@@ -109,6 +109,7 @@ async function bootstrap() {
             if (env_1.env.DISCORD_GUILD_ID) {
                 gradeService_1.GradeService.definirAoAlterar(() => {
                     painelService_1.PainelService.publicarOuAtualizarPainel(readyClient, env_1.env.DISCORD_GUILD_ID).catch(() => null);
+                    if (env_1.env.DISCORD_GUILD_VANTUS_ID) painelService_1.PainelService.publicarOuAtualizarPainel(readyClient, env_1.env.DISCORD_GUILD_VANTUS_ID).catch(() => null);
                 });
             }
             // 8.1. Auto-atualização do painel: a cada 1 minuto o bot recalcula as
@@ -116,6 +117,10 @@ async function bootstrap() {
             // (vaga expirada pela antecedência, virada de data, mudança de status).
             if (env_1.env.DISCORD_GUILD_ID) {
                 painelService_1.PainelService.iniciarAutoAtualizacao(readyClient, env_1.env.DISCORD_GUILD_ID, 60000);
+                if (env_1.env.DISCORD_GUILD_VANTUS_ID) {
+                    await painelService_1.PainelService.publicarOuAtualizarPainel(readyClient, env_1.env.DISCORD_GUILD_VANTUS_ID);
+                    painelService_1.PainelService.iniciarAutoAtualizacao(readyClient, env_1.env.DISCORD_GUILD_VANTUS_ID, 60000);
+                }
                 logger_1.logger.info('[INIT] Auto-atualização do painel público ativa (a cada 1 min, republica só se mudar).');
             }
             // 9. Inicia os serviços em segundo plano (Workers)

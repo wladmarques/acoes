@@ -23,7 +23,7 @@ function rotuloOcorrencia(tipo) {
     return t ? `${t.emoji} ${t.rotulo}` : tipo;
 }
 const SELECT_COMPLETA = `
-  SELECT o.*, a.nome AS acao_nome, h.data AS horario_data, h.hora_inicio AS horario_hora_inicio
+  SELECT o.*, s.origem_guild_id, a.nome AS acao_nome, h.data AS horario_data, h.hora_inicio AS horario_hora_inicio
   FROM ocorrencias o
   JOIN solicitacoes s ON s.id = o.solicitacao_id
   JOIN acoes a ON a.id = o.acao_id

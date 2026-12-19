@@ -169,6 +169,7 @@ class SolicitacaoEmbedBuilder {
         container.addTextDisplayComponents(new discord_js_1.TextDisplayBuilder().setContent([
             `📍 **Ação:** **${sol.acao_nome}** (${sol.acao_categoria})`,
             `👤 **Solicitante:** <@${sol.jogador_id}> (\`${sol.jogador_tag}\`)`,
+            ...(sol.grupo_livre ? [`👥 **Grupo:** ${discord_js_1.escapeMarkdown(String(sol.grupo_livre).replace(/[\r\n]/g, ' '))}`] : []),
             `👥 **Quantidade:** ${quantidadeTxt}`,
             `⏰ **Data & Horário:** ${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às ${sol.horario_hora_inicio} (${sol.horario_duracao} min)`,
             `📊 **Status:** ${constants_1.EMOJIS.PENDENTE} **PENDENTE DE ANÁLISE**`,
@@ -224,6 +225,7 @@ class SolicitacaoEmbedBuilder {
             `⏰ **Data & Horário:** ${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às ${sol.horario_hora_inicio} (${sol.horario_duracao} min)`,
             `📊 **Status:** ${aprovado ? `${constants_1.EMOJIS.APROVADO} **APROVADA**` : `${constants_1.EMOJIS.REJEITADO} **REJEITADA**`}`
         ];
+        if (sol.grupo_livre) linhas.splice(2, 0, `👥 **Grupo:** ${discord_js_1.escapeMarkdown(String(sol.grupo_livre).replace(/[\r\n]/g, ' '))}`);
         if (!aprovado && opts.motivo) {
             linhas.push(`📝 **Motivo da rejeição:** ${opts.motivo}`);
         }

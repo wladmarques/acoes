@@ -2,6 +2,9 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ModalHandler = void 0;
 const discord_js_1 = require("discord.js");
+const env_1 = require("../../config/env");
+const { sincronizarAprovacoesCanceladas } = require("../../services/sincronizarAprovacoes");
+const { identificarOrganizacao } = require("../../services/identificacaoOrganizacao");
 const policiaService_1 = require("../../services/policiaService");
 const solicitacoesRepository_1 = require("../../database/repositories/solicitacoesRepository");
 const painelService_1 = require("../../services/painelService");
@@ -68,9 +71,33 @@ class ModalHandler {
                 else {
                     await interaction.deferReply({ flags: discord_js_1.MessageFlags.Ephemeral });
                 }
-                // Identifica a organização do jogador pelo cargo do Discord (uma por jogador)
-                const orgJogador = await organizacoesRepository_1.OrganizacoesRepository.buscarPorRoleIds(member?.roles?.cache ? Array.from(member.roles.cache.keys()) : []);
-                const resultado = await agendamentoService_1.AgendamentoService.solicitarHorario(horarioId, user.id, await nomesService_1.NomesService.nomeDe(interaction), guild.id, orgJogador?.id ?? null, quantidade);
+                const noVantus = !!env_1.env.DISCORD_GUILD_VANTUS_ID && guild.id === env_1.env.DISCORD_GUILD_VANTUS_ID;
+                let orgJogador;
+                if (noVantus) {
+                    const cfg = await configRepository_1.ConfigRepository.obterConfig(guild.id);
+                    const cargo = cfg.cargo_cidadao_vantus_id || env_1.env.VANTUS_CIDADAO_ROLE_ID;
+                    // Fetch sem cache para não aceitar cargo removido recentemente.
+                    const membroAtual = await guild.members.fetch({ user: user.id, force: true });
+                    if (!cargo || !membroAtual.roles.cache.has(cargo)) {
+                        const motivo = 'Você precisa do cargo de cidadão autorizado para marcar ações no VANTUS.';
+                        if (origemV2) await interaction.editReply({ components: [agendamentoEmbed_1.AgendamentoEmbedBuilder.buildResultadoFalha(motivo).container], flags: discord_js_1.MessageFlags.IsComponentsV2 });
+                        else await interaction.editReply({ content: motivo, components: [] });
+                        return;
+                    }
+                    try {
+                        orgJogador = await identificarOrganizacao({ client: interaction.client, guildId: env_1.env.DISCORD_GUILD_ID, userId: user.id, organizacoes: organizacoesRepository_1.OrganizacoesRepository });
+                    } catch (err) {
+                        logger_1.logger.warn(`[VANTUS] Falha ao identificar organização: ${err.message}`);
+                        const motivo = 'Não foi possível confirmar sua organização no Discord do ilegal. Tente novamente ou procure a administração.';
+                        if (origemV2) await interaction.editReply({ components: [agendamentoEmbed_1.AgendamentoEmbedBuilder.buildResultadoFalha(motivo).container], flags: discord_js_1.MessageFlags.IsComponentsV2 });
+                        else await interaction.editReply({ content: motivo, components: [] });
+                        return;
+                    }
+                } else {
+                    orgJogador = await organizacoesRepository_1.OrganizacoesRepository.buscarPorRoleIds(member?.roles?.cache ? Array.from(member.roles.cache.keys()) : []);
+                }
+                const nome = noVantus ? nomesService_1.NomesService.nomeDaInteracao(interaction) : await nomesService_1.NomesService.nomeDe(interaction);
+                const resultado = await agendamentoService_1.AgendamentoService.solicitarHorario(horarioId, user.id, nome, guild.id, orgJogador?.id ?? null, quantidade, noVantus ? textoOpcional(interaction, 'grupo_livre') : null);
                 if (!resultado.sucesso) {
                     if (origemV2) {
                         await interaction.editReply({
@@ -206,6 +233,7 @@ class ModalHandler {
                     return;
                 }
                 const oc = resultado.ocorrencia;
+                if (resultado.acaoCancelada) await sincronizarAprovacoesCanceladas(interaction.client, guild.id, oc.solicitacao_id).catch(err => logger_1.logger.warn(`[APROVAÇÕES] ${err.message}`));
                 // 2.1. Atualiza a mensagem da ação aprovada (status cancelado e botão desativado)
                 const msgAprovada = interaction.message;
                 if (msgAprovada && resultado.acaoCancelada && msgAprovada.embeds.length > 0) {
@@ -244,23 +272,31 @@ class ModalHandler {
                     }
                     if (canalPol && canalPol.isSendable()) {
                         const noCanalDaAprovacao = !!(msgAprovada && msgAprovada.channel && canalPol.id === msgAprovada.channel.id);
-                        const enviada = await canalPol.send({
-                            ...baseOpts(),
-                            ...(noCanalDaAprovacao && msgAprovada ? { reply: { messageReference: msgAprovada.id, failIfNotExists: false } } : {})
-                        });
-                        linkRegistro = enviada.url;
-                        await ocorrenciaService_1.OcorrenciaService.definirMensagemUrl(oc.id, enviada.url);
+                        try {
+                            const enviada = await canalPol.send({
+                                ...baseOpts(),
+                                ...(noCanalDaAprovacao && msgAprovada ? { reply: { messageReference: msgAprovada.id, failIfNotExists: false } } : {})
+                            });
+                            linkRegistro = enviada.url;
+                            await ocorrenciaService_1.OcorrenciaService.definirMensagemUrl(oc.id, enviada.url);
+                        } catch (err) { logger_1.logger.warn(`[OCORRÊNCIA] Falha no canal policial: ${err.message}`); }
                     }
                     // Principal: canal dedicado (a cidade fica sabendo da ocorrência)
                     const canalPrincId = String(config.canal_ocorrencias_id || '').trim();
                     if (canalPrincId) {
                         const canalPrinc = await interaction.client.channels.fetch(canalPrincId).catch(() => null);
                         if (canalPrinc && canalPrinc.isSendable()) {
-                            await canalPrinc.send(baseOpts());
+                            await canalPrinc.send(baseOpts()).catch(err => logger_1.logger.warn(`[OCORRÊNCIA] Falha no canal principal: ${err.message}`));
                         }
                         else {
                             logger_1.logger.warn(`[OCORRÊNCIA] #${oc.id}: canal de registro do principal (${canalPrincId}) não encontrado ou sem permissão — sem aviso à cidade.`);
                         }
+                    }
+                    const canalVantusId = String(config.canal_ocorrencias_vantus_id || '').trim();
+                    if (canalVantusId && canalVantusId !== canalPrincId && canalVantusId !== canalPol?.id) {
+                        const canalVantus = await interaction.client.channels.fetch(canalVantusId).catch(() => null);
+                        if (canalVantus?.isSendable()) await canalVantus.send(baseOpts()).catch(err => logger_1.logger.warn(`[OCORRÊNCIA] Falha no canal VANTUS: ${err.message}`));
+                        else logger_1.logger.warn(`[OCORRÊNCIA] #${oc.id}: canal VANTUS indisponível.`);
                     }
                     if (!linkRegistro) {
                         logger_1.logger.warn(`[OCORRÊNCIA] #${oc.id}: nenhum canal de registro disponível — a ocorrência ficou registrada apenas no banco/painel.`);

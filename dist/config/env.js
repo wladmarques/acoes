@@ -24,6 +24,8 @@ exports.env = {
     DISCORD_TOKEN: getEnv('DISCORD_TOKEN'),
     DISCORD_CLIENT_ID: getEnv('DISCORD_CLIENT_ID'),
     DISCORD_GUILD_ID: getEnv('DISCORD_GUILD_ID'),
+    DISCORD_GUILD_VANTUS_ID: getEnv('DISCORD_GUILD_VANTUS_ID'),
+    VANTUS_CIDADAO_ROLE_ID: getEnv('VANTUS_CIDADAO_ROLE_ID'),
     DISCORD_GUILD_POLICIA_ID: getEnv('DISCORD_GUILD_POLICIA_ID') || getEnv('DISCORD_GUILD_ID'),
     // Upload automático do pack de emojis (assets/emojis/) no boot
     SUBIR_EMOJIS: getEnv('SUBIR_EMOJIS'),
@@ -57,6 +59,9 @@ if (!exports.env.WEB_ADMIN_PASSWORD) {
     exports.env.WEB_ADMIN_PASSWORD_GERADA = true;
 }
 function validateEnv(strictDiscord = true) {
+    if (exports.env.DISCORD_GUILD_VANTUS_ID && (exports.env.DISCORD_GUILD_VANTUS_ID === exports.env.DISCORD_GUILD_ID || exports.env.DISCORD_GUILD_VANTUS_ID === exports.env.DISCORD_GUILD_POLICIA_ID)) {
+        throw new Error('[CONFIGURAÇÃO] DISCORD_GUILD_VANTUS_ID deve ser diferente dos servidores do ilegal e da Polícia.');
+    }
     const missing = [];
     if (strictDiscord) {
         if (!exports.env.DISCORD_TOKEN)

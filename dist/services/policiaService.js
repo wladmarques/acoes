@@ -103,7 +103,7 @@ class PoliciaService {
                     // Notificação de aprovação: anúncio duplicado no canal do servidor
                     // principal e no canal do Discord da Polícia (se configurados)
                     if (solCompleta) {
-                        const canaisAprovadas = [config.canal_notificacoes_decisoes_id, config.canal_notificacoes_decisoes_guild_policia_id]
+                        const canaisAprovadas = [config.canal_notificacoes_decisoes_id, config.canal_notificacoes_decisoes_guild_policia_id, config.canal_aprovadas_vantus_id]
                             .map(c => String(c || '').trim())
                             .filter(c => c !== '')
                             .filter((c, i, arr) => arr.indexOf(c) === i);
@@ -162,7 +162,7 @@ class PoliciaService {
                     // Anúncio da ação NEGADA: duplicado no canal do servidor principal e
                     // no canal do Discord da Polícia (se configurados), marcando o jogador
                     if (solCompleta) {
-                        const canaisNegadas = [config.canal_acoes_negadas_id, config.canal_acoes_negadas_guild_policia_id]
+                        const canaisNegadas = [config.canal_acoes_negadas_id, config.canal_acoes_negadas_guild_policia_id, config.canal_negadas_vantus_id]
                             .map(c => String(c || '').trim())
                             .filter(c => c !== '')
                             .filter((c, i, arr) => arr.indexOf(c) === i);

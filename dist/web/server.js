@@ -641,6 +641,7 @@ function createWebServer() {
             const guildId = env_1.env.DISCORD_GUILD_ID;
             const resultado = await agendamentoService_1.AgendamentoService.cancelarPeloAdmin(id, 'WEB_ADMIN', 'Painel Web Admin', guildId, motivo || 'Cancelado via Painel Web', true);
             if (resultado.sucesso && activeDiscordClient && guildId) {
+                await require('../services/sincronizarAprovacoes').sincronizarAprovacoesCanceladas(activeDiscordClient, guildId, id).catch(() => null);
                 painelService_1.PainelService.publicarOuAtualizarPainel(activeDiscordClient, guildId).catch(() => null);
             }
             res.json(resultado);
