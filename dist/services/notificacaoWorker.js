@@ -148,21 +148,50 @@ class NotificacaoWorker {
                         await notificacoesRepository_1.NotificacoesRepository.marcarEnviada(item.id);
                     }
                     else if (item.tipo === 'CANCELAMENTO') {
-                        // Ação APROVADA cancelada pelo jogador: card dedicado (Polícia com menção ao
-                        // cargo e espelho no servidor principal)
-                        const sol = payload.solicitacao;
+                        // O card de aprovação é o registro principal. Atualize-o em vez de
+                        // publicar outra mensagem com as mesmas informações neste canal.
+                        // Releia os IDs: o payload da fila pode ter sido criado antes do envio.
+                        const sol = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(payload.solicitacao.id) || payload.solicitacao;
                         const por = payload.cancelado_por_tipo === 'admin' ? 'pela Administração' : payload.cancelado_por_tipo === 'policia' ? 'pela Polícia' : 'pelo jogador solicitante';
+                        const linhas = [
+                            `📍 **Ação:** ${discord_js_1.escapeMarkdown(String(sol.acao_nome || 'Ação'))}`,
+                            `👤 **Solicitante:** <@${sol.jogador_id}>`,
+                            `👥 **Quantidade:** ${sol.quantidade ? `${sol.quantidade} ${sol.quantidade === 1 ? 'pessoa' : 'pessoas'}` : 'Não informada'}`,
+                            `⏰ **Data & Horário:** ${timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data)} às ${sol.horario_hora_inicio || '-'}`,
+                            `📊 **Status:** ❌ **CANCELADA**`,
+                            `🚫 **Cancelada por:** ${discord_js_1.escapeMarkdown(String(payload.cancelado_por_tag || sol.jogador_tag || 'Jogador'))}`,
+                            `🕒 **Cancelada em:** ${timeUtils_1.TimeUtils.formatDateTimePtBr(sol.decidido_em || new Date())}`
+                        ];
+                        if (sol.grupo_livre) linhas.splice(2, 0, `👥 **Grupo:** ${discord_js_1.escapeMarkdown(String(sol.grupo_livre).replace(/[\r\n]/g, ' '))}`);
+                        if (sol.policial_id) linhas.push(`👮 **Aprovada por:** <@${sol.policial_id}>`);
+                        if (sol.motivo_cancelamento) linhas.push(`📝 **Motivo:** ${discord_js_1.escapeMarkdown(String(sol.motivo_cancelamento).replace(/[\r\n]/g, ' ').slice(0, 800))}`);
                         const embedCancel = new discord_js_1.EmbedBuilder()
                             .setColor(constants_1.CORES.CANCELADO)
-                            .setTitle(`❌ AÇÃO CANCELADA — ${String(sol.acao_nome || '').toUpperCase()}`)
-                            .setDescription(`O agendamento abaixo foi **cancelado ${por}**.`)
-                            .addFields({ name: '📅 Data', value: timeUtils_1.TimeUtils.formatDatePtBr(sol.horario_data), inline: true }, { name: '⏰ Horário', value: String(sol.horario_hora_inicio || '-'), inline: true }, { name: '👤 Solicitante', value: `<@${sol.jogador_id}>`, inline: true }, { name: '👮 Aprovada por', value: sol.policial_id ? `<@${sol.policial_id}>` : '-', inline: true }, { name: '🚫 Cancelada por', value: String(payload.cancelado_por_tag || sol.jogador_tag || 'Jogador'), inline: true }, { name: '🕒 Cancelada em', value: timeUtils_1.TimeUtils.formatDateTimePtBr(new Date()), inline: true })
+                            .setTitle(`❌ AÇÃO CANCELADA — ${String(sol.acao_nome || '').toUpperCase()}`.slice(0, 256))
+                            .setDescription(`O agendamento foi cancelado ${por}.\n\n${linhas.join('\n')}`)
                             .setFooter({ text: `Solicitação #${sol.id} • A ação não será realizada.` })
-                            .setTimestamp();
-                        if (noServidorPolicia) {
-                            await channel.send({ ...mencaoCargo, embeds: [embedCancel] });
+                            .setTimestamp(sol.decidido_em ? new Date(sol.decidido_em) : new Date());
+                        const destinos = [
+                            [cfgAvisos.canal_notificacoes_decisoes_id, sol.mensagem_aprovacao_id],
+                            [cfgAvisos.canal_notificacoes_decisoes_guild_policia_id, sol.mensagem_aprovacao_policia_id],
+                            [cfgAvisos.canal_aprovadas_vantus_id, sol.mensagem_aprovacao_vantus_id]
+                        ];
+                        const mensagemId = destinos.find(([id]) => id && String(id) === String(channel.id))?.[1];
+                        let mensagem = null;
+                        if (mensagemId) {
+                            try {
+                                mensagem = await channel.messages.fetch(mensagemId);
+                            } catch (err) {
+                                // Uma mensagem apagada pode ser substituída. Erros de acesso ou
+                                // falhas temporárias devem voltar à fila, não criar duplicatas.
+                                if (err?.code !== 10008) throw err;
+                            }
                         }
-                        else {
+                        if (mensagem) {
+                            await mensagem.edit({ embeds: [embedCancel], components: [], allowedMentions: { parse: [] } });
+                        } else if (noServidorPolicia) {
+                            await channel.send({ ...mencaoCargo, embeds: [embedCancel] });
+                        } else {
                             await channel.send({ embeds: [embedCancel], allowedMentions: { parse: [] } });
                         }
                         await notificacoesRepository_1.NotificacoesRepository.marcarEnviada(item.id);
