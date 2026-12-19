@@ -680,6 +680,14 @@
               </div>
             </div>
 
+            <h4 style="color: var(--primary); margin: 20px 0 10px;">🌆 Canais do Discord VANTUS</h4>
+            <div class="form-row">
+              <div class="form-group"><label>Cargo de cidadão autorizado (ID)</label><input type="text" id="cfg-vantus-cidadao" class="form-control"></div>
+              <div class="form-group"><label>Painel de ações (ID)</label><input type="text" id="cfg-vantus-painel" class="form-control"></div>
+              <div class="form-group"><label>Ações aprovadas (ID)</label><input type="text" id="cfg-vantus-aprovadas" class="form-control"></div>
+              <div class="form-group"><label>Ações negadas (ID)</label><input type="text" id="cfg-vantus-negadas" class="form-control"></div>
+              <div class="form-group"><label>Registro de ocorrência (ID)</label><input type="text" id="cfg-vantus-ocorrencias" class="form-control"></div>
+            </div>
             <h4 style="color: var(--primary); margin: 20px 0 10px;">📢 IDs de Canais de Texto</h4>
             <div class="form-row">
               <div class="form-group">
@@ -1856,8 +1864,8 @@
           data.porJogador.slice(0, 10).forEach(j => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
-              <td><b>${escapeHtml(j.jogador_tag)}</b></td>
-              <td><small>${j.organizacao_nome ? escapeHtml(j.organizacao_nome) : '—'}</small></td>
+              <td><b>${escapeHtml(j.jogador_tag)}</b><br><small>${escapeHtml(String(j.jogador_id || ""))}</small></td>
+              <td><small>${j.organizacao_nome ? escapeHtml(j.organizacao_nome) : (j.grupo_livre ? escapeHtml(j.grupo_livre) : '—')}</small></td>
               <td><b>${j.total}</b></td>
               <td style="color: var(--success);">${j.aprovadas}</td>
               <td style="color: var(--danger);">${j.rejeitadas}</td>
@@ -1947,7 +1955,7 @@
         tr.innerHTML = `
           <td>#${s.id}</td>
           <td><b>${s.acao_nome}</b> <small style="color: var(--text-muted);">(${s.acao_categoria})</small></td>
-          <td>${escapeHtml(s.jogador_tag)}</td>
+          <td>${escapeHtml(s.jogador_tag)}<br><small>${escapeHtml(String(s.jogador_id || ""))}${s.grupo_livre ? " • Grupo: " + escapeHtml(s.grupo_livre) : ""}</small></td>
           <td>${s.horario_data}</td>
           <td>${s.horario_hora_inicio} (${s.horario_duracao}m)</td>
           <td><span class="badge ${badgeClass}">${s.status}</span></td>
@@ -2525,6 +2533,11 @@
         document.getElementById('cfg-admin-role').value = cfg.cargo_admin_id || '';
         document.getElementById('cfg-ilegal-role').value = cfg.cargo_ilegal_id || '';
         document.getElementById('cfg-ch-painel').value = cfg.canal_painel_publico_id || '';
+        document.getElementById('cfg-vantus-cidadao').value = cfg.cargo_cidadao_vantus_id || '';
+        document.getElementById('cfg-vantus-painel').value = cfg.canal_painel_vantus_id || '';
+        document.getElementById('cfg-vantus-aprovadas').value = cfg.canal_aprovadas_vantus_id || '';
+        document.getElementById('cfg-vantus-negadas').value = cfg.canal_negadas_vantus_id || '';
+        document.getElementById('cfg-vantus-ocorrencias').value = cfg.canal_ocorrencias_vantus_id || '';
         document.getElementById('cfg-ch-policia').value = cfg.canal_solicitacoes_policia_id || '';
         document.getElementById('cfg-ch-decisoes').value = cfg.canal_notificacoes_decisoes_id || '';
         document.getElementById('cfg-ch-decisoes-policia').value = cfg.canal_notificacoes_decisoes_guild_policia_id || '';
@@ -2598,6 +2611,11 @@
         cargo_admin_id: document.getElementById('cfg-admin-role').value.trim() || null,
         cargo_ilegal_id: document.getElementById('cfg-ilegal-role').value.trim() || null,
         canal_painel_publico_id: document.getElementById('cfg-ch-painel').value.trim() || null,
+        cargo_cidadao_vantus_id: document.getElementById('cfg-vantus-cidadao').value.trim() || null,
+        canal_painel_vantus_id: document.getElementById('cfg-vantus-painel').value.trim() || null,
+        canal_aprovadas_vantus_id: document.getElementById('cfg-vantus-aprovadas').value.trim() || null,
+        canal_negadas_vantus_id: document.getElementById('cfg-vantus-negadas').value.trim() || null,
+        canal_ocorrencias_vantus_id: document.getElementById('cfg-vantus-ocorrencias').value.trim() || null,
         canal_solicitacoes_policia_id: document.getElementById('cfg-ch-policia').value.trim() || null,
         canal_notificacoes_decisoes_id: document.getElementById('cfg-ch-decisoes').value.trim() || null,
         canal_notificacoes_decisoes_guild_policia_id: document.getElementById('cfg-ch-decisoes-policia').value.trim() || null,

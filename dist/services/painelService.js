@@ -8,6 +8,7 @@ const configRepository_1 = require("../database/repositories/configRepository");
 const discord_js_1 = require("discord.js");
 const painelEmbed_1 = require("../discord/embeds/painelEmbed");
 const logger_1 = require("../utils/logger");
+const env_1 = require("../config/env");
 class PainelService {
     /** Descrição do último embed publicado, por guild (para detectar mudanças). */
     static ultimaDescricao = new Map();
@@ -19,6 +20,11 @@ class PainelService {
      */
     static async montarPainel(client, guildId) {
         const config = await configRepository_1.ConfigRepository.obterConfig(guildId);
+        const vantus = !!env_1.env.DISCORD_GUILD_VANTUS_ID && guildId === env_1.env.DISCORD_GUILD_VANTUS_ID;
+        if (vantus) {
+            config.canal_painel_publico_id = config.canal_painel_vantus_id;
+            config.painel_publico_msg_id = config.painel_vantus_msg_id;
+        }
         if (!config.canal_painel_publico_id) {
             logger_1.logger.warn(`[PAINEL] Canal do painel público não configurado na Guild ${guildId}.`);
             return null;
@@ -73,7 +79,7 @@ class PainelService {
         }
         if (!mensagemAtualizada) {
             const novaMsg = await painel.canal.send({ components: [painel.container], flags: discord_js_1.MessageFlags.IsComponentsV2 });
-            await configRepository_1.ConfigRepository.atualizarConfig(guildId, { painel_publico_msg_id: novaMsg.id });
+            await configRepository_1.ConfigRepository.atualizarConfig(guildId, guildId === env_1.env.DISCORD_GUILD_VANTUS_ID ? { painel_vantus_msg_id: novaMsg.id } : { painel_publico_msg_id: novaMsg.id });
             logger_1.logger.info(`[PAINEL] Novo painel publicado com sucesso! ID da mensagem: ${novaMsg.id}`);
         }
         this.ultimaDescricao.set(guildId, painel.description);

@@ -8,7 +8,13 @@ const CAMPOS_EDITAVEIS = [
     'cargo_admin_id',
     'cargo_policia_guild_policia_id',
     'cargo_ilegal_id',
+    'cargo_cidadao_vantus_id',
     'canal_painel_publico_id',
+    'canal_painel_vantus_id',
+    'painel_vantus_msg_id',
+    'canal_aprovadas_vantus_id',
+    'canal_negadas_vantus_id',
+    'canal_ocorrencias_vantus_id',
     'canal_solicitacoes_policia_id',
     'canal_notificacoes_decisoes_id',
     'canal_notificacoes_decisoes_guild_policia_id',
@@ -44,7 +50,7 @@ class ConfigRepository {
      * Sem a variável configurada, o comportamento é idêntico ao original.
      */
     static guildEfetiva(guild_id) {
-        if (guild_id && env_1.env.DISCORD_GUILD_POLICIA_ID && guild_id === env_1.env.DISCORD_GUILD_POLICIA_ID
+        if (guild_id && (guild_id === env_1.env.DISCORD_GUILD_POLICIA_ID || (env_1.env.DISCORD_GUILD_VANTUS_ID && guild_id === env_1.env.DISCORD_GUILD_VANTUS_ID))
             && env_1.env.DISCORD_GUILD_ID)
             return env_1.env.DISCORD_GUILD_ID;
         return guild_id;

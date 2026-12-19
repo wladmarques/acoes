@@ -129,7 +129,8 @@ class NomesService {
         for (const item of itens) {
             for (const [colId, colNome] of pares) {
                 const id = item[colId] ? String(item[colId]) : '';
-                const novo = id ? mapa.get(id) : undefined;
+                const preservarNomeVantus = colId === 'jogador_id' && env_1.env.DISCORD_GUILD_VANTUS_ID && item.origem_guild_id === env_1.env.DISCORD_GUILD_VANTUS_ID;
+                const novo = id && !preservarNomeVantus ? mapa.get(id) : undefined;
                 if (novo && item[colNome] !== novo) {
                     item[colNome] = novo;
                     alterados.set(id, novo);
@@ -149,9 +150,9 @@ class NomesService {
             try {
                 for (const [id, nome] of nomes) {
                     await db.run('UPDATE solicitacoes SET policial_tag = ? WHERE policial_id = ?', [nome, id]);
-                    await db.run('UPDATE solicitacoes SET jogador_tag = ? WHERE jogador_id = ?', [nome, id]);
+                    await db.run('UPDATE solicitacoes SET jogador_tag = ? WHERE jogador_id = ? AND (origem_guild_id IS NULL OR origem_guild_id <> ?)', [nome, id, env_1.env.DISCORD_GUILD_VANTUS_ID || '']);
                     await db.run('UPDATE ocorrencias SET policial_tag = ? WHERE policial_id = ?', [nome, id]);
-                    await db.run('UPDATE ocorrencias SET jogador_tag = ? WHERE jogador_id = ?', [nome, id]);
+                    await db.run('UPDATE ocorrencias SET jogador_tag = ? WHERE jogador_id = ? AND solicitacao_id IN (SELECT id FROM solicitacoes WHERE origem_guild_id IS NULL OR origem_guild_id <> ?)', [nome, id, env_1.env.DISCORD_GUILD_VANTUS_ID || '']);
                     await db.run('UPDATE avisos_policia SET policial_tag = ? WHERE policial_id = ?', [nome, id]);
                 }
                 await db.run('COMMIT;');

@@ -85,6 +85,10 @@ class SolicitacoesRepository {
         const db = await (0, connection_1.getDatabase)();
         await db.run('UPDATE solicitacoes SET mensagem_aprovacao_id = ? WHERE id = ?', [mensagemId, id]);
     }
+    static async atualizarMensagemAprovacaoIdVantus(id, mensagemId) {
+        const db = await (0, connection_1.getDatabase)();
+        await db.run('UPDATE solicitacoes SET mensagem_aprovacao_vantus_id = ? WHERE id = ?', [mensagemId, id]);
+    }
     static async atualizarMensagemAprovacaoIdPolicia(id, mensagemId) {
         const db = await (0, connection_1.getDatabase)();
         await db.run('UPDATE solicitacoes SET mensagem_aprovacao_policia_id = ? WHERE id = ?', [mensagemId, id]);

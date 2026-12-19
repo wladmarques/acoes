@@ -2,6 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ButtonHandler = void 0;
 const discord_js_1 = require("discord.js");
+const env_1 = require("../../config/env");
+const { sincronizarAprovacoesCanceladas } = require("../../services/sincronizarAprovacoes");
 const permissions_1 = require("../../utils/permissions");
 const policiaService_1 = require("../../services/policiaService");
 const agendamentoService_1 = require("../../services/agendamentoService");
@@ -174,6 +176,7 @@ class ButtonHandler {
                     await interaction.editReply({ content: `${constants_1.EMOJIS.AVISO} ${resultado.motivo}` });
                     return;
                 }
+                await sincronizarAprovacoesCanceladas(interaction.client, guild.id, solId).catch(err => logger_1.logger.warn(`[APROVAÇÕES] ${err.message}`));
                 const solFinal = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solId);
                 if (solFinal) {
                     const embedFinal = solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildAprovacaoCanceladaPelaPolicial(solFinal, nomePolicial);
@@ -321,6 +324,7 @@ class ButtonHandler {
                     await interaction.editReply({ content: `${constants_1.EMOJIS.AVISO} ${resultado.motivo}` });
                     return;
                 }
+                await sincronizarAprovacoesCanceladas(interaction.client, guild.id, solId).catch(err => logger_1.logger.warn(`[APROVAÇÕES] ${err.message}`));
                 const solFinal = await solicitacoesRepository_1.SolicitacoesRepository.buscarCompletaPorId(solId);
                 if (solFinal) {
                     const embedFinal = solicitacaoEmbed_1.SolicitacaoEmbedBuilder.buildAprovacaoCancelada(solFinal, nomeJogador);
@@ -538,6 +542,13 @@ class ButtonHandler {
             .setRequired(true)
             .setMinLength(1)
             .setMaxLength(3));
+        if (env_1.env.DISCORD_GUILD_VANTUS_ID && interaction.guild.id === env_1.env.DISCORD_GUILD_VANTUS_ID) {
+            modal.addComponents(new discord_js_1.TextInputBuilder()
+                .setCustomId('grupo_livre')
+                .setLabel('Nome do grupo (opcional, sem família)')
+                .setStyle(discord_js_1.TextInputStyle.Short)
+                .setRequired(false).setMaxLength(100));
+        }
         await interaction.showModal(modal);
     }
     /**

@@ -113,6 +113,7 @@ async function initDatabaseSchema(db) {
       historico TEXT NOT NULL DEFAULT '[]',
       organizacao_id INTEGER,
       quantidade INTEGER,
+      grupo_livre TEXT,
       FOREIGN KEY (horario_id) REFERENCES horarios(id) ON DELETE CASCADE,
       FOREIGN KEY (acao_id) REFERENCES acoes(id) ON DELETE CASCADE
     );
@@ -212,6 +213,12 @@ async function initDatabaseSchema(db) {
             logger_1.logger.info("[MIGRAÇÃO] Coluna 'porte' adicionada à tabela acoes com sucesso.");
         }
         const colsConfig = (await db.all('PRAGMA table_info(configuracoes)')).map(c => c.name);
+        if (!colsConfig.includes('cargo_cidadao_vantus_id')) await db.exec('ALTER TABLE configuracoes ADD COLUMN cargo_cidadao_vantus_id TEXT;');
+        if (!colsConfig.includes('canal_painel_vantus_id')) await db.exec('ALTER TABLE configuracoes ADD COLUMN canal_painel_vantus_id TEXT;');
+        if (!colsConfig.includes('painel_vantus_msg_id')) await db.exec('ALTER TABLE configuracoes ADD COLUMN painel_vantus_msg_id TEXT;');
+        if (!colsConfig.includes('canal_aprovadas_vantus_id')) await db.exec('ALTER TABLE configuracoes ADD COLUMN canal_aprovadas_vantus_id TEXT;');
+        if (!colsConfig.includes('canal_negadas_vantus_id')) await db.exec('ALTER TABLE configuracoes ADD COLUMN canal_negadas_vantus_id TEXT;');
+        if (!colsConfig.includes('canal_ocorrencias_vantus_id')) await db.exec('ALTER TABLE configuracoes ADD COLUMN canal_ocorrencias_vantus_id TEXT;');
         if (!colsConfig.includes('max_acoes_grande_dia')) {
             await db.exec("ALTER TABLE configuracoes ADD COLUMN max_acoes_grande_dia INTEGER NOT NULL DEFAULT 1;");
             logger_1.logger.info("[MIGRAÇÃO] Coluna 'max_acoes_grande_dia' adicionada à tabela configuracoes.");
@@ -300,6 +307,11 @@ async function initDatabaseSchema(db) {
             logger_1.logger.info("[MIGRAÇÃO] Coluna 'organizacao_id' adicionada à tabela solicitacoes.");
         }
         await db.exec('CREATE INDEX IF NOT EXISTS idx_solicitacoes_organizacao ON solicitacoes(organizacao_id);');
+        if (!colsSolicitacoes.includes('mensagem_aprovacao_vantus_id')) await db.exec('ALTER TABLE solicitacoes ADD COLUMN mensagem_aprovacao_vantus_id TEXT;');
+        if (!colsSolicitacoes.includes('origem_guild_id')) await db.exec('ALTER TABLE solicitacoes ADD COLUMN origem_guild_id TEXT;');
+        if (!colsSolicitacoes.includes('grupo_livre')) {
+            await db.exec('ALTER TABLE solicitacoes ADD COLUMN grupo_livre TEXT;');
+        }
         if (!colsSolicitacoes.includes('quantidade')) {
             await db.exec('ALTER TABLE solicitacoes ADD COLUMN quantidade INTEGER;');
             logger_1.logger.info("[MIGRAÇÃO] Coluna 'quantidade' adicionada à tabela solicitacoes.");
